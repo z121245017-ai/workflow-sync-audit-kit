@@ -1,0 +1,115 @@
+{
+  "response": {
+    "blueprint": {
+      "name": "Make order sync (risky)",
+      "flow": [
+        {
+          "id": 1,
+          "module": "airtable:WatchRecords",
+          "version": 3,
+          "parameters": {
+            "__IMTCONN__": 0
+          },
+          "mapper": {
+            "base": "appSyntheticBase",
+            "table": "tblSyntheticIncoming",
+            "triggerField": "Last Modified Time",
+            "limit": 100
+          },
+          "metadata": {
+            "designer": {
+              "x": 150,
+              "y": 0,
+              "name": "Watch incoming orders"
+            }
+          }
+        },
+        {
+          "id": 2,
+          "module": "builtin:BasicRouter",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 300,
+              "y": 0,
+              "name": "Route order sync and reconciliation"
+            }
+          },
+          "routes": [
+            {
+              "flow": [
+                {
+                  "id": 3,
+                  "module": "airtable:ActionCreateRecord",
+                  "version": 3,
+                  "parameters": {
+                    "__IMTCONN__": 0
+                  },
+                  "mapper": {
+                    "base": "appSyntheticBase",
+                    "table": "tblSyntheticIncoming",
+                    "record": {
+                      "Order ID": "{{1.Order ID}}"
+                    }
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 450,
+                      "y": 0,
+                      "name": "Create a row in the watched table"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "flow": [
+                {
+                  "id": 5,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {
+                    "handleErrors": true
+                  },
+                  "mapper": {
+                    "url": "https://orders.example.invalid/api/orders",
+                    "method": "get",
+                    "headers": [
+                      {
+                        "name": "Authorization",
+                        "value": "Bearer fixture-only-make-auth-marker"
+                      }
+                    ],
+                    "qs": [],
+                    "useQuerystring": false,
+                    "parseResponse": true
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 750,
+                      "y": 0,
+                      "name": "Fetch orders"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "metadata": {
+        "version": 1,
+        "scenario": {
+          "dlq": false,
+          "sequential": false
+        }
+      }
+    },
+    "scheduling": {
+      "type": "interval",
+      "interval": 15
+    }
+  }
+}

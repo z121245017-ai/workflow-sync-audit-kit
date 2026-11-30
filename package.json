@@ -1,0 +1,13 @@
+{
+  "name": "workflow-sync-audit-kit",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Offline tools to review, redact, reconcile, and replay workflow sync evidence",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "test:python": "python3 -B -m unittest discover -s export-redactor && python3 -B -m unittest discover -s reconcile-diff && python3 -B -m unittest discover -s acceptance-replay",
+    "test:all": "npm test && npm run test:python"
+  }
+}

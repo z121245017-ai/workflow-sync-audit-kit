@@ -1,0 +1,16 @@
+{
+  "source": {
+    "id": "Transaction ID",
+    "amount": "Gross",
+    "currency": "Currency",
+    "refund": "Refunded",
+    "amount_scale": 0
+  },
+  "table": {
+    "id": "Transaction ID",
+    "amount": "Amount",
+    "currency": "Currency",
+    "refund": "Refunded",
+    "amount_scale": 0
+  }
+}

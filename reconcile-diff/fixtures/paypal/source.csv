@@ -1,0 +1,4 @@
+﻿Transaction ID,Gross,Fee,Net,Currency,Refunded
+SYN-PP-01,"$1,234.56",($34.56),"USD 1,200.00",USD,false
+SYN-PP-02,($29.00),$0.00,($29.00),USD,true
+SYN-PP-03,USD 45.00,$0.00,$45.00,USD,false

@@ -1,0 +1,67 @@
+{
+  "status": "COMPARED",
+  "dimensions": {
+    "id": "COMPARED",
+    "amount": "COMPARED",
+    "currency": "COMPARED",
+    "refund": "COMPARED"
+  },
+  "buckets": {
+    "MISSING_IN_TABLE": [
+      {
+        "row": 4,
+        "id": "SYN-PP-03",
+        "amount": "45",
+        "currency": "USD",
+        "refund": "not_refunded"
+      }
+    ],
+    "DUPLICATE_IN_TABLE": [],
+    "VALUE_OR_REFUND_DRIFT": [
+      {
+        "id": "SYN-PP-01",
+        "source": {
+          "row": 2,
+          "id": "SYN-PP-01",
+          "amount": "1234.56",
+          "currency": "USD",
+          "refund": "not_refunded"
+        },
+        "table": {
+          "row": 2,
+          "id": "SYN-PP-01",
+          "amount": "1200",
+          "currency": "USD",
+          "refund": "not_refunded"
+        },
+        "fields": [
+          "amount"
+        ]
+      }
+    ],
+    "ORPHAN_IN_TABLE": []
+  },
+  "issues": [],
+  "totals": {
+    "missing": [
+      {
+        "currency": "USD",
+        "amount": "45"
+      }
+    ],
+    "duplicate": [],
+    "orphan": []
+  },
+  "amountBasis": {
+    "source": "gross",
+    "table": "unspecified",
+    "feeMatches": [
+      {
+        "id": "SYN-PP-01",
+        "sourceRow": 2,
+        "tableRow": 2,
+        "side": "source"
+      }
+    ]
+  }
+}

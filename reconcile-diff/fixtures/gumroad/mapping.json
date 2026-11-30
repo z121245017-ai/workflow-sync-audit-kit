@@ -1,0 +1,16 @@
+{
+  "source": {
+    "id": "sale_id",
+    "amount": "price_cents",
+    "currency": "settlement_currency",
+    "refund": "refunded",
+    "amount_scale": 2
+  },
+  "table": {
+    "id": "fields.Sale ID",
+    "amount": "fields.Amount",
+    "currency": "fields.Currency",
+    "refund": "fields.Refunded",
+    "amount_scale": 0
+  }
+}

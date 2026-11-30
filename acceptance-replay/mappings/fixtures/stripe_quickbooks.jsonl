@@ -1,0 +1,3 @@
+{"id":"evt_SYNStripeRefund401","object":"event","type":"refund.created","livemode":false,"data":{"object":{"id":"re_SYNRefund401","object":"refund","charge":"ch_SYNCharge401","amount":500,"currency":"usd","status":"succeeded"}}}
+{"id":"evt_SYNStripeSale401","object":"event","type":"charge.succeeded","livemode":false,"data":{"object":{"id":"ch_SYNCharge401","object":"charge","amount":2599,"amount_captured":2199,"currency":"usd","captured":true,"paid":true,"status":"succeeded"}}}
+{"id":"evt_SYNStripeSale402","object":"event","type":"charge.succeeded","livemode":false,"data":{"object":{"id":"ch_SYNCharge402","object":"charge","amount":3400,"amount_captured":3400,"currency":"usd","captured":true,"paid":true,"status":"succeeded"}}}

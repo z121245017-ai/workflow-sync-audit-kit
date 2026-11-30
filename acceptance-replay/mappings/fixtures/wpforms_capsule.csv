@@ -1,0 +1,4 @@
+Entry ID,Contact Key,Event ID,Operation,Follow-up Status
+SYN-ENTRY-301,SYN-CONTACT-301,SYN-WPF-UPDATE-301,contact_updated,Contacted
+SYN-ENTRY-301,SYN-CONTACT-301,SYN-WPF-CREATE-301,contact_created,New
+SYN-ENTRY-302,SYN-CONTACT-302,SYN-WPF-CREATE-302,contact_created,New

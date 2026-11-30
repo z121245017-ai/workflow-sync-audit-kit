@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "sale_id": "data.object.id",
+    "refund_sale_id": "data.object.charge",
+    "event_id": "id",
+    "kind": "type",
+    "amount": "data.object.amount_captured",
+    "refund_amount": "data.object.amount",
+    "currency": "data.object.currency",
+    "status": "data.object.status"
+  },
+  "event_types": {
+    "charge.succeeded": "sale",
+    "refund.created": "refund"
+  },
+  "amount_scale": 2,
+  "allowed_statuses": [
+    "succeeded"
+  ],
+  "allowed_currencies": [
+    "USD"
+  ]
+}

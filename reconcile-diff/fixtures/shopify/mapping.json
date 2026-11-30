@@ -1,0 +1,16 @@
+{
+  "source": {
+    "id": "Name",
+    "amount": "Total",
+    "currency": "Currency",
+    "refund": "Financial Status",
+    "amount_scale": 0
+  },
+  "table": {
+    "id": "Order ID",
+    "amount": "Amount",
+    "currency": "Currency",
+    "refund": "Refund status",
+    "amount_scale": 0
+  }
+}

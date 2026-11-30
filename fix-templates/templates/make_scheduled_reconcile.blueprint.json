@@ -1,0 +1,563 @@
+{
+  "name": "Scheduled reconciliation - one cursor page per run",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:MakeRequest",
+      "version": 4,
+      "parameters": {
+        "authenticationType": "apiKey",
+        "apiKeyKeychain": null,
+        "tlsType": ""
+      },
+      "mapper": {
+        "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_CHECKPOINT_TABLE_ID/REPLACE_CHECKPOINT_RECORD_ID",
+        "method": "get",
+        "parseResponse": true,
+        "stopOnHttpError": true,
+        "timeout": 10,
+        "allowRedirects": false,
+        "shareCookies": false,
+        "requestCompressedContent": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Load the preseeded reconciliation checkpoint"
+        }
+      },
+      "onerror": [
+        {
+          "id": 2,
+          "module": "builtin:Break",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "retry": true,
+            "count": "3",
+            "interval": "1"
+          },
+          "metadata": {
+            "designer": {
+              "x": 0,
+              "y": 84,
+              "name": "Save incomplete execution and retry"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "module": "util:FunctionSleep",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "duration": "1"
+      },
+      "metadata": {
+        "designer": {
+          "x": 240,
+          "y": 0,
+          "name": "Pace requests"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "http:MakeRequest",
+      "version": 4,
+      "parameters": {
+        "authenticationType": "apiKey",
+        "apiKeyKeychain": null,
+        "tlsType": ""
+      },
+      "mapper": {
+        "url": "https://source.example.invalid/events",
+        "method": "get",
+        "parseResponse": true,
+        "stopOnHttpError": true,
+        "timeout": 10,
+        "allowRedirects": false,
+        "shareCookies": false,
+        "requestCompressedContent": true,
+        "queryParameters": [
+          {
+            "name": "since_utc",
+            "value": "{{1.data.fields.since_utc}}"
+          },
+          {
+            "name": "before_utc",
+            "value": "{{1.data.fields.before_utc}}"
+          },
+          {
+            "name": "cursor",
+            "value": "{{ifempty(1.data.fields.cursor; emptystring)}}"
+          },
+          {
+            "name": "limit",
+            "value": "1"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 480,
+          "y": 0,
+          "name": "Fetch one authoritative event page"
+        }
+      },
+      "onerror": [
+        {
+          "id": 5,
+          "module": "builtin:Break",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "retry": true,
+            "count": "3",
+            "interval": "1"
+          },
+          "metadata": {
+            "designer": {
+              "x": 480,
+              "y": 84,
+              "name": "Save incomplete execution and retry"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "module": "util:SetVariable2",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "name": "window_upper_utc",
+        "value": "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ss[Z]\"; \"UTC\")}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 700,
+          "y": -140,
+          "name": "Capture next window upper bound in UTC"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {
+        "else": 2
+      },
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 750,
+          "y": 0,
+          "name": "Validate the page and cursor"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 7,
+              "module": "http:MakeRequest",
+              "version": 4,
+              "parameters": {
+                "authenticationType": "apiKey",
+                "apiKeyKeychain": null,
+                "tlsType": ""
+              },
+              "mapper": {
+                "url": "https://writer.example.invalid/REPLACE_WEBHOOK_PATH",
+                "method": "post",
+                "parseResponse": true,
+                "stopOnHttpError": true,
+                "timeout": 30,
+                "allowRedirects": false,
+                "shareCookies": false,
+                "requestCompressedContent": true,
+                "contentType": "json",
+                "inputMethod": "jsonString",
+                "jsonStringBodyContent": "{\"event_id\":\"{{escapeJSON(ifempty(4.data.events[1].event_id; emptystring))}}\",\"sale_id\":\"{{escapeJSON(ifempty(4.data.events[1].sale_id; emptystring))}}\",\"event_type\":\"{{escapeJSON(ifempty(4.data.events[1].event_type; emptystring))}}\",\"amount_minor\":\"{{escapeJSON(ifempty(4.data.events[1].amount_minor; emptystring))}}\",\"currency\":\"{{escapeJSON(ifempty(4.data.events[1].currency; emptystring))}}\",\"refund_id\":\"{{escapeJSON(ifempty(4.data.events[1].refund_id; emptystring))}}\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1000,
+                  "y": -200,
+                  "name": "Send normalized event to the same sequential writer"
+                }
+              },
+              "onerror": [
+                {
+                  "id": 8,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "retry": true,
+                    "count": "3",
+                    "interval": "1"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 1000,
+                      "y": -116,
+                      "name": "Save incomplete execution and retry"
+                    }
+                  }
+                }
+              ],
+              "filter": {
+                "name": "Exactly one source event and coherent cursor",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.statusCode}}",
+                      "o": "number:equal",
+                      "b": "200"
+                    },
+                    {
+                      "a": "{{4.data.events}}",
+                      "o": "exist"
+                    },
+                    {
+                      "a": "{{length(4.data.events)}}",
+                      "o": "number:equal",
+                      "b": "1"
+                    },
+                    {
+                      "a": "{{4.data.exhausted}}",
+                      "o": "boolean:equal",
+                      "b": "true"
+                    },
+                    {
+                      "a": "{{ifempty(4.data.next_cursor; emptystring)}}",
+                      "o": "text:equal",
+                      "b": ""
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{4.statusCode}}",
+                      "o": "number:equal",
+                      "b": "200"
+                    },
+                    {
+                      "a": "{{4.data.events}}",
+                      "o": "exist"
+                    },
+                    {
+                      "a": "{{length(4.data.events)}}",
+                      "o": "number:equal",
+                      "b": "1"
+                    },
+                    {
+                      "a": "{{4.data.exhausted}}",
+                      "o": "boolean:equal",
+                      "b": "false"
+                    },
+                    {
+                      "a": "{{4.data.next_cursor}}",
+                      "o": "text:pattern",
+                      "b": "^[\\s\\S]{1,2048}(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{4.data.next_cursor}}",
+                      "o": "text:notequal",
+                      "b": "{{ifempty(1.data.fields.cursor; emptystring)}}"
+                    }
+                  ]
+                ]
+              }
+            },
+            {
+              "id": 9,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "parameters": {
+                "else": 1
+              },
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 1240,
+                  "y": -200,
+                  "name": "Require matching durable acknowledgement"
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 10,
+                      "module": "http:MakeRequest",
+                      "version": 4,
+                      "parameters": {
+                        "authenticationType": "apiKey",
+                        "apiKeyKeychain": null,
+                        "tlsType": ""
+                      },
+                      "mapper": {
+                        "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_CHECKPOINT_TABLE_ID/REPLACE_CHECKPOINT_RECORD_ID",
+                        "method": "patch",
+                        "parseResponse": true,
+                        "stopOnHttpError": true,
+                        "timeout": 10,
+                        "allowRedirects": false,
+                        "shareCookies": false,
+                        "requestCompressedContent": true,
+                        "contentType": "json",
+                        "inputMethod": "jsonString",
+                        "jsonStringBodyContent": "{\"fields\":{\"cursor\":\"{{escapeJSON(if(4.data.exhausted; emptystring; 4.data.next_cursor))}}\",\"since_utc\":\"{{escapeJSON(if(4.data.exhausted; 1.data.fields.before_utc; 1.data.fields.since_utc))}}\",\"before_utc\":\"{{escapeJSON(if(4.data.exhausted; 16.window_upper_utc; 1.data.fields.before_utc))}}\"}}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1480,
+                          "y": -265,
+                          "name": "Persist cursor or roll the completed window forward"
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 11,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "1"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 1480,
+                              "y": -181,
+                              "name": "Save incomplete execution and retry"
+                            }
+                          }
+                        }
+                      ],
+                      "filter": {
+                        "name": "Writer confirms this exact event is stored",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{7.statusCode}}",
+                              "o": "number:equal",
+                              "b": "200"
+                            },
+                            {
+                              "a": "{{7.data.accepted}}",
+                              "o": "boolean:equal",
+                              "b": "true"
+                            },
+                            {
+                              "a": "{{7.data.event_id}}",
+                              "o": "text:equal",
+                              "b": "{{4.data.events[1].event_id}}"
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 12,
+                      "module": "util:SetVariable2",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "name": "reconcile_result",
+                        "scope": "roundtrip",
+                        "value": "Writer acknowledgement missing; checkpoint retained"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1480,
+                          "y": -100,
+                          "name": "Writer acknowledgement missing; checkpoint retained"
+                        }
+                      },
+                      "filter": {
+                        "name": "Fallback",
+                        "conditions": []
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 13,
+              "module": "http:MakeRequest",
+              "version": 4,
+              "parameters": {
+                "authenticationType": "apiKey",
+                "apiKeyKeychain": null,
+                "tlsType": ""
+              },
+              "mapper": {
+                "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_CHECKPOINT_TABLE_ID/REPLACE_CHECKPOINT_RECORD_ID",
+                "method": "patch",
+                "parseResponse": true,
+                "stopOnHttpError": true,
+                "timeout": 10,
+                "allowRedirects": false,
+                "shareCookies": false,
+                "requestCompressedContent": true,
+                "contentType": "json",
+                "inputMethod": "jsonString",
+                "jsonStringBodyContent": "{\"fields\":{\"cursor\":\"{{escapeJSON(if(4.data.exhausted; emptystring; 4.data.next_cursor))}}\",\"since_utc\":\"{{escapeJSON(if(4.data.exhausted; 1.data.fields.before_utc; 1.data.fields.since_utc))}}\",\"before_utc\":\"{{escapeJSON(if(4.data.exhausted; 16.window_upper_utc; 1.data.fields.before_utc))}}\"}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1000,
+                  "y": 30,
+                  "name": "Persist cursor or roll the completed window forward"
+                }
+              },
+              "onerror": [
+                {
+                  "id": 14,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "retry": true,
+                    "count": "3",
+                    "interval": "1"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 1000,
+                      "y": 114,
+                      "name": "Save incomplete execution and retry"
+                    }
+                  }
+                }
+              ],
+              "filter": {
+                "name": "Source confirmed a valid empty page",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.statusCode}}",
+                      "o": "number:equal",
+                      "b": "200"
+                    },
+                    {
+                      "a": "{{4.data.events}}",
+                      "o": "exist"
+                    },
+                    {
+                      "a": "{{length(4.data.events)}}",
+                      "o": "number:equal",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{4.data.exhausted}}",
+                      "o": "boolean:equal",
+                      "b": "true"
+                    },
+                    {
+                      "a": "{{ifempty(4.data.next_cursor; emptystring)}}",
+                      "o": "text:equal",
+                      "b": ""
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{4.statusCode}}",
+                      "o": "number:equal",
+                      "b": "200"
+                    },
+                    {
+                      "a": "{{4.data.events}}",
+                      "o": "exist"
+                    },
+                    {
+                      "a": "{{length(4.data.events)}}",
+                      "o": "number:equal",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{4.data.exhausted}}",
+                      "o": "boolean:equal",
+                      "b": "false"
+                    },
+                    {
+                      "a": "{{4.data.next_cursor}}",
+                      "o": "text:pattern",
+                      "b": "^[\\s\\S]{1,2048}(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{4.data.next_cursor}}",
+                      "o": "text:notequal",
+                      "b": "{{ifempty(1.data.fields.cursor; emptystring)}}"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 15,
+              "module": "util:SetVariable2",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "name": "reconcile_result",
+                "scope": "roundtrip",
+                "value": "Page contract or cursor invalid; checkpoint retained"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1000,
+                  "y": 220,
+                  "name": "Page contract or cursor invalid; checkpoint retained"
+                }
+              },
+              "filter": {
+                "name": "Fallback",
+                "conditions": []
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "confidential": true,
+      "dataloss": false,
+      "dlq": true
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

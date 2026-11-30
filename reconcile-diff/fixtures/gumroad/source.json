@@ -1,0 +1,1 @@
+{"sales":[{"sale_id":"SYN-GR-01","price_cents":2300,"settlement_currency":"USD","listing_currency":"GBP","refunded":false},{"sale_id":"SYN-GR-02","price_cents":650,"settlement_currency":"USD","listing_currency":"GBP","refunded":true},{"sale_id":"SYN-GR-03","price_cents":1200,"settlement_currency":"USD","listing_currency":"GBP","refunded":false}]}

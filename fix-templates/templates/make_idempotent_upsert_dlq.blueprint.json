@@ -1,0 +1,1116 @@
+{
+  "name": "Single writer - keyed sale and refund intake",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": null,
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Authorized normalized event"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {
+        "else": 2
+      },
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 240,
+          "y": 0,
+          "name": "Validate and separate sales and refunds"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "http:MakeRequest",
+              "version": 4,
+              "parameters": {
+                "authenticationType": "apiKey",
+                "apiKeyKeychain": null,
+                "tlsType": ""
+              },
+              "mapper": {
+                "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_SALES_TABLE_ID",
+                "method": "get",
+                "parseResponse": true,
+                "stopOnHttpError": true,
+                "timeout": 10,
+                "allowRedirects": false,
+                "shareCookies": false,
+                "requestCompressedContent": true,
+                "queryParameters": [
+                  {
+                    "name": "filterByFormula",
+                    "value": "{sale_id} = \"{{1.sale_id}}\""
+                  },
+                  {
+                    "name": "maxRecords",
+                    "value": "2"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 500,
+                  "y": -380,
+                  "name": "Find sale by immutable sale_id"
+                }
+              },
+              "onerror": [
+                {
+                  "id": 4,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "retry": true,
+                    "count": "3",
+                    "interval": "1"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 500,
+                      "y": -296,
+                      "name": "Save incomplete execution and retry"
+                    }
+                  }
+                }
+              ],
+              "filter": {
+                "name": "Valid sale event",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.event_type}}",
+                      "o": "text:equal",
+                      "b": "sale"
+                    },
+                    {
+                      "a": "{{1.event_id}}",
+                      "o": "text:pattern",
+                      "b": "^[A-Za-z0-9_-]{1,128}(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{1.sale_id}}",
+                      "o": "text:pattern",
+                      "b": "^[A-Za-z0-9_-]{1,128}(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{1.amount_minor}}",
+                      "o": "text:pattern",
+                      "b": "^(0|-?[1-9][0-9]{0,25})(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{1.currency}}",
+                      "o": "text:pattern",
+                      "b": "^[A-Z]{3}(?![\\s\\S])"
+                    }
+                  ]
+                ]
+              }
+            },
+            {
+              "id": 5,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "parameters": {
+                "else": 2
+              },
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 750,
+                  "y": -380,
+                  "name": "Existing, missing or conflicting sale"
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 6,
+                      "module": "http:MakeRequest",
+                      "version": 4,
+                      "parameters": {
+                        "authenticationType": "apiKey",
+                        "apiKeyKeychain": null,
+                        "tlsType": ""
+                      },
+                      "mapper": {
+                        "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_SALES_TABLE_ID",
+                        "method": "patch",
+                        "parseResponse": true,
+                        "stopOnHttpError": true,
+                        "timeout": 10,
+                        "allowRedirects": false,
+                        "shareCookies": false,
+                        "requestCompressedContent": true,
+                        "contentType": "json",
+                        "inputMethod": "jsonString",
+                        "jsonStringBodyContent": "{\"records\":[{\"id\":\"{{3.data.records[1].id}}\",\"fields\":{\"sale_id\":\"{{escapeJSON(1.sale_id)}}\",\"event_id\":\"{{escapeJSON(1.event_id)}}\",\"gross_amount_minor\":\"{{escapeJSON(1.amount_minor)}}\",\"currency\":\"{{escapeJSON(1.currency)}}\"}}]}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1000,
+                          "y": -545,
+                          "name": "Confirm identical sale by record ID"
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 7,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "1"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 1000,
+                              "y": -461,
+                              "name": "Save incomplete execution and retry"
+                            }
+                          }
+                        }
+                      ],
+                      "filter": {
+                        "name": "One matching record with the same immutable values",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{3.statusCode}}",
+                              "o": "number:equal",
+                              "b": "200"
+                            },
+                            {
+                              "a": "{{length(3.data.records)}}",
+                              "o": "number:equal",
+                              "b": "1"
+                            },
+                            {
+                              "a": "{{3.data.records[1].id}}",
+                              "o": "text:pattern",
+                              "b": "^rec[A-Za-z0-9]+(?![\\s\\S])"
+                            },
+                            {
+                              "a": "{{3.data.records[1].fields.sale_id}}",
+                              "o": "text:equal",
+                              "b": "{{1.sale_id}}"
+                            },
+                            {
+                              "a": "{{3.data.records[1].fields.event_id}}",
+                              "o": "text:equal",
+                              "b": "{{1.event_id}}"
+                            },
+                            {
+                              "a": "{{3.data.records[1].fields.gross_amount_minor}}",
+                              "o": "text:equal",
+                              "b": "{{1.amount_minor}}"
+                            },
+                            {
+                              "a": "{{3.data.records[1].fields.currency}}",
+                              "o": "text:equal",
+                              "b": "{{1.currency}}"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 10,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "parameters": {
+                        "else": 1
+                      },
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 1250,
+                          "y": -545,
+                          "name": "Confirm the write response"
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 11,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "200",
+                                "headers": [
+                                  {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "body": "{\"accepted\":true,\"event_id\":\"{{escapeJSON(1.event_id)}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 1500,
+                                  "y": -580,
+                                  "name": "Acknowledge persisted event"
+                                }
+                              },
+                              "filter": {
+                                "name": "Exactly one stored record confirmed",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{6.statusCode}}",
+                                      "o": "number:equal",
+                                      "b": "200"
+                                    },
+                                    {
+                                      "a": "{{length(6.data.records)}}",
+                                      "o": "number:equal",
+                                      "b": "1"
+                                    },
+                                    {
+                                      "a": "{{6.data.records[1].id}}",
+                                      "o": "text:pattern",
+                                      "b": "^rec[A-Za-z0-9]+(?![\\s\\S])"
+                                    }
+                                  ]
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 12,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "502",
+                                "headers": [
+                                  {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "body": "{\"accepted\":false,\"error\":\"write_not_confirmed\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 1500,
+                                  "y": -500,
+                                  "name": "Do not acknowledge an unconfirmed write"
+                                }
+                              },
+                              "filter": {
+                                "name": "Fallback",
+                                "conditions": []
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 8,
+                      "module": "http:MakeRequest",
+                      "version": 4,
+                      "parameters": {
+                        "authenticationType": "apiKey",
+                        "apiKeyKeychain": null,
+                        "tlsType": ""
+                      },
+                      "mapper": {
+                        "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_SALES_TABLE_ID",
+                        "method": "patch",
+                        "parseResponse": true,
+                        "stopOnHttpError": true,
+                        "timeout": 10,
+                        "allowRedirects": false,
+                        "shareCookies": false,
+                        "requestCompressedContent": true,
+                        "contentType": "json",
+                        "inputMethod": "jsonString",
+                        "jsonStringBodyContent": "{\"performUpsert\":{\"fieldsToMergeOn\":[\"sale_id\"]},\"records\":[{\"fields\":{\"sale_id\":\"{{escapeJSON(1.sale_id)}}\",\"event_id\":\"{{escapeJSON(1.event_id)}}\",\"gross_amount_minor\":\"{{escapeJSON(1.amount_minor)}}\",\"currency\":\"{{escapeJSON(1.currency)}}\"}}]}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1000,
+                          "y": -380,
+                          "name": "Create missing sale with retry-safe merge key"
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 9,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "1"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 1000,
+                              "y": -296,
+                              "name": "Save incomplete execution and retry"
+                            }
+                          }
+                        }
+                      ],
+                      "filter": {
+                        "name": "Airtable confirms zero matches",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{3.statusCode}}",
+                              "o": "number:equal",
+                              "b": "200"
+                            },
+                            {
+                              "a": "{{3.data.records}}",
+                              "o": "exist"
+                            },
+                            {
+                              "a": "{{length(3.data.records)}}",
+                              "o": "number:equal",
+                              "b": "0"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 13,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "parameters": {
+                        "else": 1
+                      },
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 1250,
+                          "y": -380,
+                          "name": "Confirm the write response"
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 14,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "200",
+                                "headers": [
+                                  {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "body": "{\"accepted\":true,\"event_id\":\"{{escapeJSON(1.event_id)}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 1500,
+                                  "y": -415,
+                                  "name": "Acknowledge persisted event"
+                                }
+                              },
+                              "filter": {
+                                "name": "Exactly one stored record confirmed",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{8.statusCode}}",
+                                      "o": "number:equal",
+                                      "b": "200"
+                                    },
+                                    {
+                                      "a": "{{length(8.data.records)}}",
+                                      "o": "number:equal",
+                                      "b": "1"
+                                    },
+                                    {
+                                      "a": "{{8.data.records[1].id}}",
+                                      "o": "text:pattern",
+                                      "b": "^rec[A-Za-z0-9]+(?![\\s\\S])"
+                                    }
+                                  ]
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 15,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "502",
+                                "headers": [
+                                  {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "body": "{\"accepted\":false,\"error\":\"write_not_confirmed\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 1500,
+                                  "y": -335,
+                                  "name": "Do not acknowledge an unconfirmed write"
+                                }
+                              },
+                              "filter": {
+                                "name": "Fallback",
+                                "conditions": []
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 16,
+                      "module": "gateway:WebhookRespond",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "status": "409",
+                        "headers": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": "{\"accepted\":false,\"error\":\"key_or_value_conflict\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1000,
+                          "y": -215,
+                          "name": "Keep duplicate or changed data for review"
+                        }
+                      },
+                      "filter": {
+                        "name": "Fallback",
+                        "conditions": []
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 17,
+              "module": "http:MakeRequest",
+              "version": 4,
+              "parameters": {
+                "authenticationType": "apiKey",
+                "apiKeyKeychain": null,
+                "tlsType": ""
+              },
+              "mapper": {
+                "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_REFUNDS_TABLE_ID",
+                "method": "get",
+                "parseResponse": true,
+                "stopOnHttpError": true,
+                "timeout": 10,
+                "allowRedirects": false,
+                "shareCookies": false,
+                "requestCompressedContent": true,
+                "queryParameters": [
+                  {
+                    "name": "filterByFormula",
+                    "value": "{refund_id} = \"{{1.refund_id}}\""
+                  },
+                  {
+                    "name": "maxRecords",
+                    "value": "2"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 500,
+                  "y": 380,
+                  "name": "Find refund by immutable refund_id"
+                }
+              },
+              "onerror": [
+                {
+                  "id": 18,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "retry": true,
+                    "count": "3",
+                    "interval": "1"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 500,
+                      "y": 464,
+                      "name": "Save incomplete execution and retry"
+                    }
+                  }
+                }
+              ],
+              "filter": {
+                "name": "Valid refund event",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.event_type}}",
+                      "o": "text:equal",
+                      "b": "refund"
+                    },
+                    {
+                      "a": "{{1.event_id}}",
+                      "o": "text:pattern",
+                      "b": "^[A-Za-z0-9_-]{1,128}(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{1.sale_id}}",
+                      "o": "text:pattern",
+                      "b": "^[A-Za-z0-9_-]{1,128}(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{1.amount_minor}}",
+                      "o": "text:pattern",
+                      "b": "^(0|-?[1-9][0-9]{0,25})(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{1.currency}}",
+                      "o": "text:pattern",
+                      "b": "^[A-Z]{3}(?![\\s\\S])"
+                    },
+                    {
+                      "a": "{{1.refund_id}}",
+                      "o": "text:pattern",
+                      "b": "^[A-Za-z0-9_-]{1,128}(?![\\s\\S])"
+                    }
+                  ]
+                ]
+              }
+            },
+            {
+              "id": 19,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "parameters": {
+                "else": 2
+              },
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 750,
+                  "y": 380,
+                  "name": "Existing, missing or conflicting refund"
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 20,
+                      "module": "http:MakeRequest",
+                      "version": 4,
+                      "parameters": {
+                        "authenticationType": "apiKey",
+                        "apiKeyKeychain": null,
+                        "tlsType": ""
+                      },
+                      "mapper": {
+                        "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_REFUNDS_TABLE_ID",
+                        "method": "patch",
+                        "parseResponse": true,
+                        "stopOnHttpError": true,
+                        "timeout": 10,
+                        "allowRedirects": false,
+                        "shareCookies": false,
+                        "requestCompressedContent": true,
+                        "contentType": "json",
+                        "inputMethod": "jsonString",
+                        "jsonStringBodyContent": "{\"records\":[{\"id\":\"{{17.data.records[1].id}}\",\"fields\":{\"sale_id\":\"{{escapeJSON(1.sale_id)}}\",\"event_id\":\"{{escapeJSON(1.event_id)}}\",\"refund_amount_minor\":\"{{escapeJSON(1.amount_minor)}}\",\"currency\":\"{{escapeJSON(1.currency)}}\",\"refund_id\":\"{{escapeJSON(1.refund_id)}}\"}}]}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1000,
+                          "y": 215,
+                          "name": "Confirm identical refund by record ID"
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 21,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "1"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 1000,
+                              "y": 299,
+                              "name": "Save incomplete execution and retry"
+                            }
+                          }
+                        }
+                      ],
+                      "filter": {
+                        "name": "One matching record with the same immutable values",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{17.statusCode}}",
+                              "o": "number:equal",
+                              "b": "200"
+                            },
+                            {
+                              "a": "{{length(17.data.records)}}",
+                              "o": "number:equal",
+                              "b": "1"
+                            },
+                            {
+                              "a": "{{17.data.records[1].id}}",
+                              "o": "text:pattern",
+                              "b": "^rec[A-Za-z0-9]+(?![\\s\\S])"
+                            },
+                            {
+                              "a": "{{17.data.records[1].fields.sale_id}}",
+                              "o": "text:equal",
+                              "b": "{{1.sale_id}}"
+                            },
+                            {
+                              "a": "{{17.data.records[1].fields.event_id}}",
+                              "o": "text:equal",
+                              "b": "{{1.event_id}}"
+                            },
+                            {
+                              "a": "{{17.data.records[1].fields.refund_amount_minor}}",
+                              "o": "text:equal",
+                              "b": "{{1.amount_minor}}"
+                            },
+                            {
+                              "a": "{{17.data.records[1].fields.currency}}",
+                              "o": "text:equal",
+                              "b": "{{1.currency}}"
+                            },
+                            {
+                              "a": "{{17.data.records[1].fields.refund_id}}",
+                              "o": "text:equal",
+                              "b": "{{1.refund_id}}"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 24,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "parameters": {
+                        "else": 1
+                      },
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 1250,
+                          "y": 215,
+                          "name": "Confirm the write response"
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 25,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "200",
+                                "headers": [
+                                  {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "body": "{\"accepted\":true,\"event_id\":\"{{escapeJSON(1.event_id)}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 1500,
+                                  "y": 180,
+                                  "name": "Acknowledge persisted event"
+                                }
+                              },
+                              "filter": {
+                                "name": "Exactly one stored record confirmed",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{20.statusCode}}",
+                                      "o": "number:equal",
+                                      "b": "200"
+                                    },
+                                    {
+                                      "a": "{{length(20.data.records)}}",
+                                      "o": "number:equal",
+                                      "b": "1"
+                                    },
+                                    {
+                                      "a": "{{20.data.records[1].id}}",
+                                      "o": "text:pattern",
+                                      "b": "^rec[A-Za-z0-9]+(?![\\s\\S])"
+                                    }
+                                  ]
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 26,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "502",
+                                "headers": [
+                                  {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "body": "{\"accepted\":false,\"error\":\"write_not_confirmed\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 1500,
+                                  "y": 260,
+                                  "name": "Do not acknowledge an unconfirmed write"
+                                }
+                              },
+                              "filter": {
+                                "name": "Fallback",
+                                "conditions": []
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 22,
+                      "module": "http:MakeRequest",
+                      "version": 4,
+                      "parameters": {
+                        "authenticationType": "apiKey",
+                        "apiKeyKeychain": null,
+                        "tlsType": ""
+                      },
+                      "mapper": {
+                        "url": "https://airtable-api.example.invalid/v0/REPLACE_BASE_ID/REPLACE_REFUNDS_TABLE_ID",
+                        "method": "patch",
+                        "parseResponse": true,
+                        "stopOnHttpError": true,
+                        "timeout": 10,
+                        "allowRedirects": false,
+                        "shareCookies": false,
+                        "requestCompressedContent": true,
+                        "contentType": "json",
+                        "inputMethod": "jsonString",
+                        "jsonStringBodyContent": "{\"performUpsert\":{\"fieldsToMergeOn\":[\"refund_id\"]},\"records\":[{\"fields\":{\"sale_id\":\"{{escapeJSON(1.sale_id)}}\",\"event_id\":\"{{escapeJSON(1.event_id)}}\",\"refund_amount_minor\":\"{{escapeJSON(1.amount_minor)}}\",\"currency\":\"{{escapeJSON(1.currency)}}\",\"refund_id\":\"{{escapeJSON(1.refund_id)}}\"}}]}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1000,
+                          "y": 380,
+                          "name": "Create missing refund with retry-safe merge key"
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 23,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "1"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 1000,
+                              "y": 464,
+                              "name": "Save incomplete execution and retry"
+                            }
+                          }
+                        }
+                      ],
+                      "filter": {
+                        "name": "Airtable confirms zero matches",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{17.statusCode}}",
+                              "o": "number:equal",
+                              "b": "200"
+                            },
+                            {
+                              "a": "{{17.data.records}}",
+                              "o": "exist"
+                            },
+                            {
+                              "a": "{{length(17.data.records)}}",
+                              "o": "number:equal",
+                              "b": "0"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 27,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "parameters": {
+                        "else": 1
+                      },
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 1250,
+                          "y": 380,
+                          "name": "Confirm the write response"
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 28,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "200",
+                                "headers": [
+                                  {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "body": "{\"accepted\":true,\"event_id\":\"{{escapeJSON(1.event_id)}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 1500,
+                                  "y": 345,
+                                  "name": "Acknowledge persisted event"
+                                }
+                              },
+                              "filter": {
+                                "name": "Exactly one stored record confirmed",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{22.statusCode}}",
+                                      "o": "number:equal",
+                                      "b": "200"
+                                    },
+                                    {
+                                      "a": "{{length(22.data.records)}}",
+                                      "o": "number:equal",
+                                      "b": "1"
+                                    },
+                                    {
+                                      "a": "{{22.data.records[1].id}}",
+                                      "o": "text:pattern",
+                                      "b": "^rec[A-Za-z0-9]+(?![\\s\\S])"
+                                    }
+                                  ]
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 29,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "502",
+                                "headers": [
+                                  {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "body": "{\"accepted\":false,\"error\":\"write_not_confirmed\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 1500,
+                                  "y": 425,
+                                  "name": "Do not acknowledge an unconfirmed write"
+                                }
+                              },
+                              "filter": {
+                                "name": "Fallback",
+                                "conditions": []
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 30,
+                      "module": "gateway:WebhookRespond",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "status": "409",
+                        "headers": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": "{\"accepted\":false,\"error\":\"key_or_value_conflict\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1000,
+                          "y": 545,
+                          "name": "Keep duplicate or changed data for review"
+                        }
+                      },
+                      "filter": {
+                        "name": "Fallback",
+                        "conditions": []
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 31,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "422",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": "{\"accepted\":false,\"error\":\"invalid_normalized_event\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 500,
+                  "y": 790,
+                  "name": "Reject invalid normalized input"
+                }
+              },
+              "filter": {
+                "name": "Fallback",
+                "conditions": []
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "confidential": true,
+      "dataloss": false,
+      "dlq": true
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

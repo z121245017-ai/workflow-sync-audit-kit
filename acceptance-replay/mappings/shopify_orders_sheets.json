@@ -1,0 +1,18 @@
+{
+  "fields": {
+    "sale_id": "Order",
+    "event_id": "Event ID",
+    "kind": "Kind",
+    "amount": "Amount",
+    "currency": "Currency",
+    "status": "Status"
+  },
+  "event_types": {
+    "sale": "sale",
+    "refund": "refund"
+  },
+  "amount_scale": 0,
+  "allowed_statuses": [
+    "success"
+  ]
+}

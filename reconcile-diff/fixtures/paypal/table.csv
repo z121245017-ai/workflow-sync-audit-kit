@@ -1,0 +1,3 @@
+Transaction ID,Amount,Currency,Refunded
+SYN-PP-01,"1,200.00 USD",USD,false
+SYN-PP-02,(29.00),USD,true

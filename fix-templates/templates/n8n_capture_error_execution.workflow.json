@@ -1,0 +1,48 @@
+{
+  "name": "Reference — save failed ledger execution reference",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "receive-workflow-failure",
+      "name": "Receive workflow failure"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({ json }) => ({ json: {\n  workflow_id: json.workflow?.id ?? null,\n  failed_execution_id: json.execution?.id ?? null,\n  last_node: json.execution?.lastNodeExecuted ?? null,\n  trigger_failed: !!json.trigger,\n  observed_at: new Date().toISOString(),\n} }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "keep-minimal-recovery-record",
+      "name": "Keep minimal recovery record"
+    }
+  ],
+  "connections": {
+    "Receive workflow failure": {
+      "main": [
+        [
+          {
+            "node": "Keep minimal recovery record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  }
+}

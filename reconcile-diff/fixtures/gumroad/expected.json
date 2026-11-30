@@ -1,0 +1,75 @@
+{
+  "status": "COMPARED",
+  "dimensions": {
+    "id": "COMPARED",
+    "amount": "COMPARED",
+    "currency": "COMPARED",
+    "refund": "COMPARED"
+  },
+  "buckets": {
+    "MISSING_IN_TABLE": [
+      {
+        "row": 3,
+        "id": "SYN-GR-03",
+        "amount": "12",
+        "currency": "USD",
+        "refund": "not_refunded"
+      }
+    ],
+    "DUPLICATE_IN_TABLE": [],
+    "VALUE_OR_REFUND_DRIFT": [
+      {
+        "id": "SYN-GR-01",
+        "source": {
+          "row": 1,
+          "id": "SYN-GR-01",
+          "amount": "23",
+          "currency": "USD",
+          "refund": "not_refunded"
+        },
+        "table": {
+          "row": 1,
+          "id": "SYN-GR-01",
+          "amount": "23",
+          "currency": "GBP",
+          "refund": "not_refunded"
+        },
+        "fields": [
+          "currency"
+        ]
+      },
+      {
+        "id": "SYN-GR-02",
+        "source": {
+          "row": 2,
+          "id": "SYN-GR-02",
+          "amount": "6.5",
+          "currency": "USD",
+          "refund": "refunded"
+        },
+        "table": {
+          "row": 2,
+          "id": "SYN-GR-02",
+          "amount": "6.5",
+          "currency": "USD",
+          "refund": "not_refunded"
+        },
+        "fields": [
+          "refund"
+        ]
+      }
+    ],
+    "ORPHAN_IN_TABLE": []
+  },
+  "issues": [],
+  "totals": {
+    "missing": [
+      {
+        "currency": "USD",
+        "amount": "12"
+      }
+    ],
+    "duplicate": [],
+    "orphan": []
+  }
+}

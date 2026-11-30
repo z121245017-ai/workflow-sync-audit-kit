@@ -1,0 +1,175 @@
+{
+  "response": {
+    "blueprint": {
+      "name": "Make order sync (hardened)",
+      "flow": [
+        {
+          "id": 1,
+          "module": "airtable:WatchRecords",
+          "version": 3,
+          "parameters": {
+            "__IMTCONN__": 0
+          },
+          "mapper": {
+            "base": "appSyntheticBase",
+            "table": "tblSyntheticIncoming",
+            "triggerField": "Last Modified Time",
+            "limit": 100
+          },
+          "metadata": {
+            "designer": {
+              "x": 150,
+              "y": 0,
+              "name": "Watch incoming orders"
+            }
+          }
+        },
+        {
+          "id": 2,
+          "module": "builtin:BasicRouter",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 300,
+              "y": 0,
+              "name": "Route order sync and reconciliation"
+            }
+          },
+          "routes": [
+            {
+              "flow": [
+                {
+                  "id": 3,
+                  "module": "airtable:ActionUpdateRecord",
+                  "version": 3,
+                  "parameters": {
+                    "__IMTCONN__": 0
+                  },
+                  "mapper": {
+                    "base": "appSyntheticBase",
+                    "table": "tblSyntheticLedger",
+                    "recordId": "{{1.Destination Record ID}}",
+                    "record": {
+                      "Order status": "{{1.Status}}"
+                    }
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 450,
+                      "y": 0,
+                      "name": "Update mapped ledger record"
+                    }
+                  },
+                  "onerror": [
+                    {
+                      "id": 7,
+                      "module": "builtin:Break",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "count": "3",
+                        "retry": true,
+                        "interval": "1"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1050,
+                          "y": 0,
+                          "name": "Keep incomplete execution"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "flow": [
+                {
+                  "id": 4,
+                  "module": "util:FunctionSleep",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "duration": "1"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 600,
+                      "y": 0,
+                      "name": "Space requests"
+                    }
+                  }
+                },
+                {
+                  "id": 5,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {
+                    "handleErrors": true
+                  },
+                  "mapper": {
+                    "url": "https://orders.example.invalid/api/orders",
+                    "method": "get",
+                    "qs": [
+                      {
+                        "name": "cursor",
+                        "value": "{{1.Reconciliation Cursor}}"
+                      },
+                      {
+                        "name": "updated_since",
+                        "value": "{{1.Last Reconciled At}}"
+                      }
+                    ],
+                    "useQuerystring": true,
+                    "parseResponse": true
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 750,
+                      "y": 0,
+                      "name": "Fetch order page"
+                    }
+                  },
+                  "onerror": [
+                    {
+                      "id": 8,
+                      "module": "builtin:Break",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "count": "3",
+                        "retry": true,
+                        "interval": "1"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1200,
+                          "y": 0,
+                          "name": "Keep incomplete execution"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "metadata": {
+        "version": 1,
+        "scenario": {
+          "dlq": true,
+          "sequential": true
+        }
+      }
+    },
+    "scheduling": {
+      "type": "interval",
+      "interval": 15
+    }
+  }
+}

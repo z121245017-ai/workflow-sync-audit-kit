@@ -1,0 +1,273 @@
+{
+  "name": "Reference — idempotent sale and refund ledger",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reference-workflow-ledger",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "receive-sale-or-refund",
+      "name": "Receive sale or refund"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        260
+      ],
+      "id": "every-fifteen-minutes",
+      "name": "Every fifteen minutes"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://source.example.invalid/api/events",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "since",
+              "value": "={{ $now.minus({ hours: 24 }).toUTC().toISO() }}"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 15000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "cursor",
+                    "value": "={{ $response.body.next_cursor }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.next_cursor === null }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50,
+              "requestInterval": 1000
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        220,
+        260
+      ],
+      "id": "read-canonical-source-pages",
+      "name": "Read canonical source pages",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pages = $input.all().map(item => item.json);\nconst seen = new Set();\nfor (const [index, page] of pages.entries()) {\n  if (!page || !Array.isArray(page.items) || !Object.prototype.hasOwnProperty.call(page, 'next_cursor') ||\n      (page.next_cursor !== null && (typeof page.next_cursor !== 'string' || !page.next_cursor))) {\n    throw new Error('Unexpected source page shape. Require items and an explicit next_cursor.');\n  }\n  if (page.next_cursor !== null) {\n    if (seen.has(page.next_cursor)) throw new Error('The source returned a repeated cursor.');\n    seen.add(page.next_cursor);\n  }\n  if ((page.next_cursor === null) !== (index === pages.length - 1)) {\n    throw new Error('Backfill did not reach exactly one final page. Review limits and retry.');\n  }\n}\nreturn pages.flatMap(page => page.items.map(event => ({ json: event })));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        260
+      ],
+      "id": "require-complete-window-and-split-pages",
+      "name": "Require complete window and split pages"
+    },
+    {
+      "parameters": {
+        "jsCode": "const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;\nreturn $input.all().map((item) => {\n  const e = item.json.body ?? item.json;\n  if (!e || !['sale', 'refund'].includes(e.event_type) ||\n      ![e.event_id, e.sale_id].every(value => typeof value === 'string' && idPattern.test(value)) ||\n      typeof e.amount_minor !== 'string' || !/^(0|[1-9][0-9]{0,37})$/.test(e.amount_minor) ||\n      typeof e.currency !== 'string' || !/^[A-Z]{3}$/.test(e.currency) ||\n      (e.event_type === 'refund' && (typeof e.refund_id !== 'string' || !idPattern.test(e.refund_id) || e.amount_minor === '0')) ||\n      (e.event_type === 'sale' && (e.refund_id ?? '') !== '')) {\n    throw new Error('Invalid normalized sale or refund event. Inspect the saved input before replay.');\n  }\n  return { json: {\n    event_id: e.event_id,\n    sale_id: e.sale_id,\n    event_type: e.event_type,\n    entry_id: e.event_type === 'refund' ? e.refund_id : e.sale_id,\n    amount_minor: e.amount_minor,\n    currency: e.currency,\n  } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        690,
+        0
+      ],
+      "id": "validate-and-normalize-the-event",
+      "name": "Validate and normalize the event"
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "INSERT INTO workflow_ledger AS ledger\n  (event_type, entry_id, sale_id, event_id, amount_minor, currency)\nVALUES ($1, $2, $3, $4, $5::numeric, $6)\nON CONFLICT (event_type, entry_id) DO UPDATE\n  SET event_id = ledger.event_id\nRETURNING event_type, entry_id, sale_id,\n  (ledger.sale_id = $3 AND ledger.event_id = $4 AND ledger.amount_minor = $5::numeric AND ledger.currency = $6) AS matches;",
+        "options": {
+          "queryBatching": "transaction",
+          "queryReplacement": "={{ [$json.event_type, $json.entry_id, $json.sale_id, $json.event_id, $json.amount_minor, $json.currency] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        940,
+        0
+      ],
+      "id": "lookup-or-upsert-by-immutable-key",
+      "name": "Lookup or upsert by immutable key",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  if (item.json.matches !== true) throw new Error('Immutable ID conflict. Review the saved execution.');\n}\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1170,
+        0
+      ],
+      "id": "check-stored-values",
+      "name": "Check stored values"
+    },
+    {
+      "parameters": {
+        "errorMessage": "Read or write did not complete. Inspect the saved execution and retry the same event."
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1170,
+        260
+      ],
+      "id": "preserve-failed-execution-for-replay",
+      "name": "Preserve failed execution for replay"
+    }
+  ],
+  "connections": {
+    "Receive sale or refund": {
+      "main": [
+        [
+          {
+            "node": "Validate and normalize the event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every fifteen minutes": {
+      "main": [
+        [
+          {
+            "node": "Read canonical source pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read canonical source pages": {
+      "main": [
+        [
+          {
+            "node": "Require complete window and split pages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preserve failed execution for replay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require complete window and split pages": {
+      "main": [
+        [
+          {
+            "node": "Validate and normalize the event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and normalize the event": {
+      "main": [
+        [
+          {
+            "node": "Lookup or upsert by immutable key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup or upsert by immutable key": {
+      "main": [
+        [
+          {
+            "node": "Check stored values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preserve failed execution for replay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "SELECT_IMPORTED_ERROR_WORKFLOW",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 180
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "status": "COMPARED",
+  "dimensions": {
+    "id": "COMPARED",
+    "amount": "COMPARED",
+    "currency": "COMPARED",
+    "refund": "COMPARED"
+  },
+  "buckets": {
+    "MISSING_IN_TABLE": [
+      {
+        "row": 4,
+        "id": "SYN-SH-03",
+        "amount": "9.99",
+        "currency": "USD",
+        "refund": "not_refunded"
+      },
+      {
+        "row": 5,
+        "id": "SYN-SH-04",
+        "amount": "8.4",
+        "currency": "EUR",
+        "refund": "not_refunded"
+      }
+    ],
+    "DUPLICATE_IN_TABLE": [
+      {
+        "id": "SYN-SH-01",
+        "rows": [
+          {
+            "row": 2,
+            "id": "SYN-SH-01",
+            "amount": "22.3",
+            "currency": "USD",
+            "refund": "not_refunded"
+          },
+          {
+            "row": 3,
+            "id": "SYN-SH-01",
+            "amount": "22.3",
+            "currency": "USD",
+            "refund": "not_refunded"
+          }
+        ],
+        "extraAmounts": [
+          {
+            "currency": "USD",
+            "amount": "22.3"
+          }
+        ]
+      }
+    ],
+    "VALUE_OR_REFUND_DRIFT": [
+      {
+        "id": "SYN-SH-02",
+        "source": {
+          "row": 3,
+          "id": "SYN-SH-02",
+          "amount": "17.15",
+          "currency": "USD",
+          "refund": "refunded"
+        },
+        "table": {
+          "row": 4,
+          "id": "SYN-SH-02",
+          "amount": "17.15",
+          "currency": "USD",
+          "refund": "not_refunded"
+        },
+        "fields": [
+          "refund"
+        ]
+      }
+    ],
+    "ORPHAN_IN_TABLE": [
+      {
+        "row": 5,
+        "id": "SYN-SH-99",
+        "amount": "11",
+        "currency": "USD",
+        "refund": "not_refunded"
+      }
+    ]
+  },
+  "issues": [],
+  "totals": {
+    "missing": [
+      {
+        "currency": "EUR",
+        "amount": "8.4"
+      },
+      {
+        "currency": "USD",
+        "amount": "9.99"
+      }
+    ],
+    "duplicate": [
+      {
+        "currency": "USD",
+        "amount": "22.3"
+      }
+    ],
+    "orphan": [
+      {
+        "currency": "USD",
+        "amount": "11"
+      }
+    ]
+  }
+}

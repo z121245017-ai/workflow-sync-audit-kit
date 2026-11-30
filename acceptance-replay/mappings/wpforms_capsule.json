@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "sale_id": "Contact Key",
+    "event_id": "Event ID",
+    "kind": "Operation",
+    "value": "Follow-up Status"
+  },
+  "event_types": {
+    "contact_created": "create",
+    "contact_updated": "update"
+  }
+}

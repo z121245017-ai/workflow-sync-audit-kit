@@ -1,0 +1,9 @@
+{
+  "name": "workflow-blueprint-auditor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline static review of Make blueprints and n8n workflow exports",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" }
+}

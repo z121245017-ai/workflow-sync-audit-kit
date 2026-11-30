@@ -1,0 +1,4 @@
+Order,Name,Kind,Status,Amount,Currency,Event ID
+SYN-ORDER-201,#201,refund,success,4.55,USD,SYN-SHOP-REFUND-201
+SYN-ORDER-201,#201,sale,success,29.99,USD,SYN-SHOP-SALE-201
+SYN-ORDER-202,#202,sale,success,52.30,USD,SYN-SHOP-SALE-202

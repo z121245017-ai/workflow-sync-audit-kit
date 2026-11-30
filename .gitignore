@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+node_modules/
+.venv/
+.env
+.env.*
+*.pem
+*.key
+out/
+reports/
+reconciliation.md
+reconciliation.html
+missing-backfill.csv

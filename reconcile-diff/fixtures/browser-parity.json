@@ -1,0 +1,1302 @@
+[
+  {
+    "source": "id,amount,currency,refund\nSYN-1,1e128,EUR,false\nSYN-2,0.000000000000000001,USD,true",
+    "table": "id,amount,currency,refund\nSYN-3,1,GBP,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 2,
+            "id": "SYN-1",
+            "amount": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "currency": "EUR",
+            "refund": "not_refunded"
+          },
+          {
+            "row": 3,
+            "id": "SYN-2",
+            "amount": "0.000000000000000001",
+            "currency": "USD",
+            "refund": "refunded"
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": [
+          {
+            "row": 2,
+            "id": "SYN-3",
+            "amount": "1",
+            "currency": "GBP",
+            "refund": "not_refunded"
+          }
+        ]
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "EUR",
+            "amount": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "currency": "USD",
+            "amount": "0.000000000000000001"
+          }
+        ],
+        "duplicate": [],
+        "orphan": [
+          {
+            "currency": "GBP",
+            "amount": "1"
+          }
+        ]
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\nSYN-1,100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,EUR,not_refunded\r\nSYN-2,0.000000000000000001,USD,refunded\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\nSYN-1,5,USD,false",
+    "table": "id,amount,currency,refund\nSYN-1,5,USD,false\n\nSYN-1,5,EUR,true",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [
+          {
+            "id": "SYN-1",
+            "rows": [
+              {
+                "row": 2,
+                "id": "SYN-1",
+                "amount": "5",
+                "currency": "USD",
+                "refund": "not_refunded"
+              },
+              {
+                "row": 4,
+                "id": "SYN-1",
+                "amount": "5",
+                "currency": "EUR",
+                "refund": "refunded"
+              }
+            ],
+            "extraAmounts": [
+              {
+                "currency": "EUR",
+                "amount": "5"
+              }
+            ]
+          }
+        ],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-1",
+            "source": {
+              "row": 2,
+              "id": "SYN-1",
+              "amount": "5",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "table": {
+              "row": 4,
+              "id": "SYN-1",
+              "amount": "5",
+              "currency": "EUR",
+              "refund": "refunded"
+            },
+            "fields": [
+              "currency",
+              "refund"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [],
+        "duplicate": [
+          {
+            "currency": "EUR",
+            "amount": "5"
+          }
+        ],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\nSYN-1,5,USD,false\nSYN-1,5,USD,false",
+    "table": "id,amount,currency,refund\nSYN-2,2,USD,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "BLOCKED",
+      "dimensions": {
+        "id": "BLOCKED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": [
+          {
+            "row": 2,
+            "id": "SYN-2",
+            "amount": "2",
+            "currency": "USD",
+            "refund": "not_refunded"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "side": "source",
+          "row": 2,
+          "field": "id",
+          "id": "SYN-1",
+          "reason": "Source order ID is duplicated."
+        },
+        {
+          "side": "source",
+          "row": 3,
+          "field": "id",
+          "id": "SYN-1",
+          "reason": "Source order ID is duplicated."
+        }
+      ],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": [
+          {
+            "currency": "USD",
+            "amount": "2"
+          }
+        ]
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\nSYN-1,5,USD,false",
+    "table": "id,amount,currency,refund\n,5,USD,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "BLOCKED",
+      "dimensions": {
+        "id": "BLOCKED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [
+        {
+          "side": "table",
+          "row": 2,
+          "field": "id",
+          "id": null,
+          "reason": "Mapped value is missing."
+        }
+      ],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\n\" @SUM(1,2)\",0005,USD,false",
+    "table": "id,amount,currency,refund\n",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 2,
+            "id": " @SUM(1,2)",
+            "amount": "5",
+            "currency": "USD",
+            "refund": "not_refunded"
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "USD",
+            "amount": "5"
+          }
+        ],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n\"' @SUM(1,2)\",5,USD,not_refunded\r\n"
+  },
+  {
+    "source": "\n{\"payload\":{\"id\":\"SYN-1\"},\"amount\":5,\"currency\":\"USD\",\"refund\":false}\n{\"payload\":{\"id\":\"SYN-2\"},\"amount\":7,\"currency\":\"EUR\",\"refund\":true}",
+    "table": "id,amount,currency,refund\nSYN-2,7,EUR,true",
+    "mapping": {
+      "source": {
+        "id": "payload.id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": null
+      }
+    },
+    "browser_result": {
+      "status": "PARTIAL",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "NOT_COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 2,
+            "id": "SYN-1",
+            "amount": "5",
+            "currency": "USD",
+            "refund": "not_refunded"
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "USD",
+            "amount": "5"
+          }
+        ],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\nSYN-1,5,USD,not_refunded\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\nSYN-1,5.01,USD,true",
+    "table": "id,amount,currency,refund\nSYN-1,5,USD,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "not_present"
+      }
+    },
+    "browser_result": {
+      "status": "PARTIAL",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "BLOCKED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-1",
+            "source": {
+              "row": 2,
+              "id": "SYN-1",
+              "amount": "5.01",
+              "currency": "USD",
+              "refund": "refunded"
+            },
+            "table": {
+              "row": 2,
+              "id": "SYN-1",
+              "amount": "5",
+              "currency": "USD",
+              "refund": null
+            },
+            "fields": [
+              "amount"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [
+        {
+          "side": "table",
+          "row": null,
+          "field": "refund",
+          "id": null,
+          "reason": "Mapped column is absent from the export."
+        }
+      ],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\nSYN-1,\"1,234\",USD,false",
+    "table": "id,amount,currency,refund\nSYN-1,1234,USD,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "PARTIAL",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "BLOCKED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [
+        {
+          "side": "source",
+          "row": 2,
+          "field": "amount",
+          "id": "SYN-1",
+          "reason": "Mapped value is invalid."
+        }
+      ],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\nSYN-1,\"€ (1.234,51)\",EUR,false",
+    "table": "id,amount,currency,refund\nSYN-1,-1234.51,EUR,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund",
+        "amount_format": "comma_decimal"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "PARTIAL",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "BLOCKED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [
+        {
+          "side": "source",
+          "row": 2,
+          "field": "amount",
+          "id": "SYN-1",
+          "reason": "Mapped value is invalid."
+        }
+      ],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\nSYN-1,\"(1.234,51 €)\",EUR,false",
+    "table": "id,amount,currency,refund\nSYN-1,-1234.51,EUR,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund",
+        "amount_format": "comma_decimal"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "id,amount,currency,refund\nSYN-1,\"1,234\",USD,false",
+    "table": "id,amount,currency,refund\nSYN-1,1234,USD,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund",
+        "amount_format": "dot_decimal"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "id,Gross,Fee,Net,currency,refund\nA,100,-3,97,USD,false\nB,55,-1,54,EUR,false",
+    "table": "id,Gross,Fee,Net,currency,refund\nA,100,-3,97,USD,false\nB,55,-1,54,EUR,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "Gross",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "Net",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "A",
+            "source": {
+              "row": 2,
+              "id": "A",
+              "amount": "100",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "table": {
+              "row": 2,
+              "id": "A",
+              "amount": "97",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "amount"
+            ]
+          },
+          {
+            "id": "B",
+            "source": {
+              "row": 3,
+              "id": "B",
+              "amount": "55",
+              "currency": "EUR",
+              "refund": "not_refunded"
+            },
+            "table": {
+              "row": 3,
+              "id": "B",
+              "amount": "54",
+              "currency": "EUR",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "amount"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      },
+      "amountBasis": {
+        "source": "gross",
+        "table": "net",
+        "feeMatches": [
+          {
+            "id": "A",
+            "sourceRow": 2,
+            "tableRow": 2,
+            "side": "source"
+          },
+          {
+            "id": "B",
+            "sourceRow": 3,
+            "tableRow": 3,
+            "side": "source"
+          },
+          {
+            "id": "A",
+            "sourceRow": 2,
+            "tableRow": 2,
+            "side": "table"
+          },
+          {
+            "id": "B",
+            "sourceRow": 3,
+            "tableRow": 3,
+            "side": "table"
+          }
+        ]
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "{\"id\":\"SYN-1\",\"Invoice\":{\"Gross\":100},\"currency\":\"USD\",\"refund\":false}",
+    "table": "id,amount,currency,refund\nSYN-1,97,USD,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "Invoice.Gross",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-1",
+            "source": {
+              "row": 1,
+              "id": "SYN-1",
+              "amount": "100",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "table": {
+              "row": 2,
+              "id": "SYN-1",
+              "amount": "97",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "amount"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      },
+      "amountBasis": {
+        "source": "gross",
+        "table": "unspecified",
+        "feeMatches": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "{\"id\":\"SYN-1\",\"Invoice.Gross\":100,\"currency\":\"USD\",\"refund\":false}",
+    "table": "id,amount,currency,refund\nSYN-1,97,USD,false",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "Invoice\\.Gross",
+        "currency": "currency",
+        "refund": "refund"
+      },
+      "table": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refund"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-1",
+            "source": {
+              "row": 1,
+              "id": "SYN-1",
+              "amount": "100",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "table": {
+              "row": 2,
+              "id": "SYN-1",
+              "amount": "97",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "amount"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "Name,Total,Currency,Financial Status\nSYN-SH-01,22.30,USD,paid\nSYN-SH-02,17.15,USD,refunded\nSYN-SH-03,9.99,USD,paid\nSYN-SH-04,8.40,EUR,paid\n",
+    "table": "Order ID,Amount,Currency,Refund status\nSYN-SH-01,22.30,USD,false\nSYN-SH-01,22.30,USD,false\nSYN-SH-02,17.15,USD,false\nSYN-SH-99,11,USD,false\n",
+    "mapping": {
+      "source": {
+        "id": "Name",
+        "amount": "Total",
+        "currency": "Currency",
+        "refund": "Financial Status",
+        "amount_scale": 0
+      },
+      "table": {
+        "id": "Order ID",
+        "amount": "Amount",
+        "currency": "Currency",
+        "refund": "Refund status",
+        "amount_scale": 0
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 4,
+            "id": "SYN-SH-03",
+            "amount": "9.99",
+            "currency": "USD",
+            "refund": "not_refunded"
+          },
+          {
+            "row": 5,
+            "id": "SYN-SH-04",
+            "amount": "8.4",
+            "currency": "EUR",
+            "refund": "not_refunded"
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [
+          {
+            "id": "SYN-SH-01",
+            "rows": [
+              {
+                "row": 2,
+                "id": "SYN-SH-01",
+                "amount": "22.3",
+                "currency": "USD",
+                "refund": "not_refunded"
+              },
+              {
+                "row": 3,
+                "id": "SYN-SH-01",
+                "amount": "22.3",
+                "currency": "USD",
+                "refund": "not_refunded"
+              }
+            ],
+            "extraAmounts": [
+              {
+                "currency": "USD",
+                "amount": "22.3"
+              }
+            ]
+          }
+        ],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-SH-02",
+            "source": {
+              "row": 3,
+              "id": "SYN-SH-02",
+              "amount": "17.15",
+              "currency": "USD",
+              "refund": "refunded"
+            },
+            "table": {
+              "row": 4,
+              "id": "SYN-SH-02",
+              "amount": "17.15",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "refund"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": [
+          {
+            "row": 5,
+            "id": "SYN-SH-99",
+            "amount": "11",
+            "currency": "USD",
+            "refund": "not_refunded"
+          }
+        ]
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "EUR",
+            "amount": "8.4"
+          },
+          {
+            "currency": "USD",
+            "amount": "9.99"
+          }
+        ],
+        "duplicate": [
+          {
+            "currency": "USD",
+            "amount": "22.3"
+          }
+        ],
+        "orphan": [
+          {
+            "currency": "USD",
+            "amount": "11"
+          }
+        ]
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\nSYN-SH-03,9.99,USD,not_refunded\r\nSYN-SH-04,8.4,EUR,not_refunded\r\n"
+  },
+  {
+    "source": "{\"id\":\"SYN-ST-01\",\"amount\":1990,\"currency\":\"usd\",\"refunded\":false}\n{\"id\":\"SYN-ST-02\",\"amount\":4145,\"currency\":\"usd\",\"refunded\":false}\n{\"id\":\"SYN-ST-03\",\"amount\":9007199254740993,\"currency\":\"eur\",\"refunded\":false}",
+    "table": "Reference,Total,Currency,Refunded\nSYN-ST-01,19.90,USD,false\nSYN-ST-01,19.90,USD,false\nSYN-ST-02,41.46,USD,false\n",
+    "mapping": {
+      "source": {
+        "id": "id",
+        "amount": "amount",
+        "currency": "currency",
+        "refund": "refunded",
+        "amount_scale": 2
+      },
+      "table": {
+        "id": "Reference",
+        "amount": "Total",
+        "currency": "Currency",
+        "refund": "Refunded",
+        "amount_scale": 0
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 3,
+            "id": "SYN-ST-03",
+            "amount": "90071992547409.93",
+            "currency": "EUR",
+            "refund": "not_refunded"
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [
+          {
+            "id": "SYN-ST-01",
+            "rows": [
+              {
+                "row": 2,
+                "id": "SYN-ST-01",
+                "amount": "19.9",
+                "currency": "USD",
+                "refund": "not_refunded"
+              },
+              {
+                "row": 3,
+                "id": "SYN-ST-01",
+                "amount": "19.9",
+                "currency": "USD",
+                "refund": "not_refunded"
+              }
+            ],
+            "extraAmounts": [
+              {
+                "currency": "USD",
+                "amount": "19.9"
+              }
+            ]
+          }
+        ],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-ST-02",
+            "source": {
+              "row": 2,
+              "id": "SYN-ST-02",
+              "amount": "41.45",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "table": {
+              "row": 4,
+              "id": "SYN-ST-02",
+              "amount": "41.46",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "amount"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "EUR",
+            "amount": "90071992547409.93"
+          }
+        ],
+        "duplicate": [
+          {
+            "currency": "USD",
+            "amount": "19.9"
+          }
+        ],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\nSYN-ST-03,90071992547409.93,EUR,not_refunded\r\n"
+  },
+  {
+    "source": "{\"sales\":[{\"sale_id\":\"SYN-GR-01\",\"price_cents\":2300,\"settlement_currency\":\"USD\",\"listing_currency\":\"GBP\",\"refunded\":false},{\"sale_id\":\"SYN-GR-02\",\"price_cents\":650,\"settlement_currency\":\"USD\",\"listing_currency\":\"GBP\",\"refunded\":true},{\"sale_id\":\"SYN-GR-03\",\"price_cents\":1200,\"settlement_currency\":\"USD\",\"listing_currency\":\"GBP\",\"refunded\":false}]}",
+    "table": "{\"records\":[{\"fields\":{\"Sale ID\":\"SYN-GR-01\",\"Amount\":\"23.00\",\"Currency\":\"GBP\",\"Refunded\":false}},{\"fields\":{\"Sale ID\":\"SYN-GR-02\",\"Amount\":\"6.50\",\"Currency\":\"USD\",\"Refunded\":false}}]}",
+    "mapping": {
+      "source": {
+        "id": "sale_id",
+        "amount": "price_cents",
+        "currency": "settlement_currency",
+        "refund": "refunded",
+        "amount_scale": 2
+      },
+      "table": {
+        "id": "fields.Sale ID",
+        "amount": "fields.Amount",
+        "currency": "fields.Currency",
+        "refund": "fields.Refunded",
+        "amount_scale": 0
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 3,
+            "id": "SYN-GR-03",
+            "amount": "12",
+            "currency": "USD",
+            "refund": "not_refunded"
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-GR-01",
+            "source": {
+              "row": 1,
+              "id": "SYN-GR-01",
+              "amount": "23",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "table": {
+              "row": 1,
+              "id": "SYN-GR-01",
+              "amount": "23",
+              "currency": "GBP",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "currency"
+            ]
+          },
+          {
+            "id": "SYN-GR-02",
+            "source": {
+              "row": 2,
+              "id": "SYN-GR-02",
+              "amount": "6.5",
+              "currency": "USD",
+              "refund": "refunded"
+            },
+            "table": {
+              "row": 2,
+              "id": "SYN-GR-02",
+              "amount": "6.5",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "refund"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "USD",
+            "amount": "12"
+          }
+        ],
+        "duplicate": [],
+        "orphan": []
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\nSYN-GR-03,12,USD,not_refunded\r\n"
+  },
+  {
+    "source": "﻿Transaction ID,Gross,Fee,Net,Currency,Refunded\nSYN-PP-01,\"$1,234.56\",($34.56),\"USD 1,200.00\",USD,false\nSYN-PP-02,($29.00),$0.00,($29.00),USD,true\nSYN-PP-03,USD 45.00,$0.00,$45.00,USD,false\n",
+    "table": "Transaction ID,Amount,Currency,Refunded\nSYN-PP-01,\"1,200.00 USD\",USD,false\nSYN-PP-02,(29.00),USD,true\n",
+    "mapping": {
+      "source": {
+        "id": "Transaction ID",
+        "amount": "Gross",
+        "currency": "Currency",
+        "refund": "Refunded",
+        "amount_scale": 0
+      },
+      "table": {
+        "id": "Transaction ID",
+        "amount": "Amount",
+        "currency": "Currency",
+        "refund": "Refunded",
+        "amount_scale": 0
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 4,
+            "id": "SYN-PP-03",
+            "amount": "45",
+            "currency": "USD",
+            "refund": "not_refunded"
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-PP-01",
+            "source": {
+              "row": 2,
+              "id": "SYN-PP-01",
+              "amount": "1234.56",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "table": {
+              "row": 2,
+              "id": "SYN-PP-01",
+              "amount": "1200",
+              "currency": "USD",
+              "refund": "not_refunded"
+            },
+            "fields": [
+              "amount"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "USD",
+            "amount": "45"
+          }
+        ],
+        "duplicate": [],
+        "orphan": []
+      },
+      "amountBasis": {
+        "source": "gross",
+        "table": "unspecified",
+        "feeMatches": [
+          {
+            "id": "SYN-PP-01",
+            "sourceRow": 2,
+            "tableRow": 2,
+            "side": "source"
+          }
+        ]
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\nSYN-PP-03,45,USD,not_refunded\r\n"
+  }
+]
