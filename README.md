@@ -1,63 +1,84 @@
 # Workflow Sync Audit Kit
 
-Inspect a Make or n8n export, redact transaction data, reconcile two ledgers, and replay four acceptance cases. The tools run locally with Node.js or Python and use their standard libraries.
+Check a Make or n8n workflow export before a release. Redact a sample, compare its source and destination, and replay the four cases that can expose lost sales or wrong totals. The tools use local files and standard libraries.
 
-| Free browser tool | What you can check |
+**Planning an n8n upgrade?** Support for n8n 1.x ends on **December 31, 2026**. Scan individual workflows or batches for documented v2 and v3 changes. Move from 1.x to v2 first and use the instance checklist before a planned v3 upgrade. [n8n upgrade guidance](https://support.n8n.io/article/how-do-i-prepare-for-n-8-n-3-0)
+
+![Workflow Sync Audit Kit browser workbench](https://z121245017-ai.github.io/assets/og-workflow-workbench.png)
+
+## Start with the CLI
+
+Use Node.js 24 LTS. The `redact`, `reconcile`, and `check` commands also require Python 3.9 or later on `PATH`. From a local checkout:
+
+```sh
+node bin/cli.mjs --help
+node bin/cli.mjs audit blueprint-auditor/fixtures/n8n-legacy-upgrade-bundle.json
+node bin/cli.mjs check --demo --lang en
+```
+
+Run `node bin/cli.mjs <command> --help` for options. To use the `workflow-sync-audit` command directly, run `npm link` from the checkout.
+
+| Command | What it gives you |
 | --- | --- |
-| [Blueprint auditor](https://z121245017-ai.github.io/services/blueprint-auditor.html) | Inspect an exported workflow for patterns that can cause lost or duplicate writes. |
-| [Export redactor](https://z121245017-ai.github.io/services/export-redactor.html) | Replace recognized personal fields before sharing a sample. |
-| [Reconciliation diff](https://z121245017-ai.github.io/services/reconcile-diff.html) | Find missing rows, duplicates, value drift, and orphan records. |
-| [Four-gate checker](https://z121245017-ai.github.io/services/workflow-checker.html) | Replay a normal write, duplicate event, early refund, and missed-event backfill. |
+| [`audit`](blueprint-auditor/README.md) | Static sync risks and n8n upgrade findings from a Make blueprint, n8n workflow, or n8n bundle. Use `--format json` for machine output. |
+| [`redact`](export-redactor/README.md) | A copy with recognized personal fields replaced. Inspect it before sharing. |
+| [`reconcile`](reconcile-diff/README.md) | Missing rows, duplicate IDs, currency or amount drift, and backfill candidates. |
+| [`check`](acceptance-replay/README.md) | Evidence from a local replay of a normal write, same-ID replay, refund before its charge, and missed-event backfill. |
 
-## Try the synthetic fixtures
+The CLI preserves each tool's exit codes. `0` means the command produced a result, `1` indicates a failure, and `2` indicates invalid input or a blocked check. Inspect the audit and reconciliation results for findings, or use the Action to enforce a policy.
 
-Use an actively supported Node.js release for a new install and Python 3.9 or later. The compatibility suite also targets Node 20. From the repository root:
+### Preview reconciliation columns
 
-```sh
-node blueprint-auditor/bin/audit.mjs blueprint-auditor/fixtures/make-risky.json
-python3 -B acceptance-replay/workflow_acceptance.py --demo --lang en
-```
-
-The blueprint fixture returned all five risk codes, H1 through H5. The header and evidence scope from that run:
-
-```text
-Make · 4 nodes · 5 risk signals · 0 manual checks
-Scope: static review of the exported configuration. Runtime behavior requires an authorized replay.
-```
-
-To produce all three reconciliation files:
+`--detect` prints suggestions for Stripe Balance Transactions, Shopify Orders, PayPal Activity, WooCommerce Orders, and common QuickBooks or Xero exports. Use a verified mapping to run reconciliation. Review ambiguous bank amount or debit/credit columns against the original export.
 
 ```sh
-reports=$(mktemp -d)
-python3 -B reconcile-diff/reconcile_diff.py \
-  --source reconcile-diff/fixtures/shopify/source.csv \
-  --table reconcile-diff/fixtures/shopify/table.csv \
-  --mapping reconcile-diff/fixtures/shopify/mapping.json \
-  --out-md "$reports/report.md" \
-  --out-html "$reports/report.html" \
-  --out-missing-csv "$reports/missing-backfill.csv"
+node bin/cli.mjs reconcile --detect \
+  --source reconcile-diff/fixtures/profile-stripe/source.csv \
+  --table reconcile-diff/fixtures/profile-stripe/table.csv
 ```
 
-Actual rows from the synthetic Shopify Markdown report:
+## GitHub Actions
 
-```text
-| Missing from destination &#40;MISSING&#95;IN&#95;TABLE&#41; | 2 | EUR 8&#46;4, USD 9&#46;99 |
-| Duplicate destination IDs &#40;DUPLICATE&#95;IN&#95;TABLE&#41; | 1 | USD 22&#46;3 |
-| Amount, currency or refund mismatch &#40;VALUE&#95;OR&#95;REFUND&#95;DRIFT&#41; | 1 | — |
+Use this step after checking out the kit in the same repository. The runner needs Bash and Node.js on `PATH`.
+
+```yaml
+- uses: ./
+  with:
+    path: 'blueprint-auditor/fixtures/n8n-hardened.json'
 ```
 
-The acceptance demo ran in a local reference ledger:
+**After publication and creation of the `v1` tag**, the cross-repository example will be:
 
-```text
-Results · PASS 4 / FAIL 0 / BLOCKED 0
+```yaml
+- uses: z121245017-ai/workflow-sync-audit-kit@v1
+  with:
+    path: 'workflows/**/*.json'
 ```
 
-For inputs and options, see the [blueprint auditor](blueprint-auditor/README.md), [export redactor](export-redactor/README.md), [reconciliation diff](reconcile-diff/README.md), [acceptance replay](acceptance-replay/README.md), and [repair templates](fix-templates/README.md).
+Hosted CI for this repository has not run. The composite command is exercised locally with Bash and GitHub-style summary and output files. For a production consumer, pin a reviewed commit SHA. [GitHub secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use)
 
-## What the results establish
+| Input | Values and behavior |
+| --- | --- |
+| `path` | Required workspace-relative `.json`, directory, or glob. Globs support `*`, `?`, and `**` as a whole path component. Directories scan recursively. Store related n8n workflows in one export bundle for cross-workflow checks. |
+| `mode` | `all` (default), `upgrade` (require an n8n export), or `sync`. The gate uses the selected checks. |
+| `fail-on` | `blocker` (default) gates on n8n blockers, `risk` gates on sync risks and n8n blockers, and `none` reports findings without a policy failure. |
 
-A blueprint report describes evidence present in the exported configuration. A replay report describes the behavior of the local reference ledger. A reconciliation report compares the files and columns supplied and identifies incomplete evidence. Validate redaction before sharing exports. Bind credentials and repeat the checks in an authorized staging environment before enabling a repair template.
+The Action writes a job summary and emits `workflow_count`, `sync_risk_count`, `upgrade_blocker_count`, and `scan_status`. Unselected checks produce a zero output. `scan_status=complete` means the selected inputs were scanned. Exit `1` means the policy failed. Exit `2` means the scan was invalid or incomplete, even with `fail-on: none`. For an incomplete scan, any emitted counts cover only valid inputs read so far. Review findings that require manual checks before modifying production.
 
-Run `npm test` for Node.js tests or `npm run test:all` for Node.js and Python tests.
+Scan limits are 4,096 directory entries, 24 levels, 80 files, 2 MiB per export, 12 MiB total, and 500 workflows. Use a narrower `path` for a larger tree. The scan excludes `.git` and `node_modules` and rejects selected symbolic links. The summary includes counts without file names, raw exports, or workflow fields.
 
-For a **$59 authorized-environment workflow acceptance pilot**, see the [scope and examples](https://z121245017-ai.github.io/services/workflow-acceptance.html) or [email NovaCraft Studio](mailto:z121245017@gmail.com).
+## n8n templates
+
+These are local templates for the [n8n Creator program](https://n8n.io/creators). Follow the [setup and submission pack](templates/n8n-creator-templates/CREATOR_SUBMISSION_PACK.md) and test against staging before activation.
+
+- [Stripe charges and refunds → Airtable](templates/n8n-creator-templates/01_stripe_to_airtable_idempotent_sync.json) uses separate stable keys for charge and refund rows and preserves the captured amount on sequential replay.
+- [Shopify orders missing from Airtable](templates/n8n-creator-templates/02_shopify_missed_order_backfill_reconciler.json) reports candidates for review from the same closed UTC window without writing to either ledger.
+- [Review n8n definitions before an upgrade](templates/n8n-creator-templates/03_n8n_pre_upgrade_v2_v3_self_auditor.json) reads a bounded batch of workflows and reports selected upgrade findings and manual checks.
+
+The [repair template examples](fix-templates/README.md) also include Make, Airtable, and Apps Script patterns.
+
+## Use the browser workbench
+
+Open the [blueprint auditor](https://z121245017-ai.github.io/services/blueprint-auditor.html), [export redactor](https://z121245017-ai.github.io/services/export-redactor.html), [reconciliation diff](https://z121245017-ai.github.io/services/reconcile-diff.html), or [four-gate checker](https://z121245017-ai.github.io/services/workflow-checker.html) to work with files locally in your browser. For an authorized-environment workflow acceptance pilot, see the [$59 scope and examples](https://z121245017-ai.github.io/services/workflow-acceptance.html).
+
+Run `npm run test:all` for Node.js and Python tests. Static checks describe the supplied exports. Replay representative deliveries against an authorized staging system to verify actual behavior.

@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from reconcile_core import ExportInputError, build_backfill_csv, parse_export, reconcile
+from reconcile_core import ExportInputError, build_backfill_csv, detect_header_profile, parse_export, reconcile
 
 
 ROOT = Path(__file__).resolve().parent
@@ -16,6 +16,13 @@ FIXTURES = ROOT / "fixtures"
 FIELDS = {"id": "id", "amount": "amount", "currency": "currency", "refund": "refund"}
 MAPPING = {"source": FIELDS, "table": FIELDS}
 HEADER = "id,amount,currency,refund\n"
+PROFILE_FIXTURES = (
+    ("profile-stripe", "stripe_balance", "balance_transaction_id", "gross", "currency", None, "txn_SYN_002"),
+    ("profile-shopify", "shopify_orders", "Name", "Total", "Currency", "Financial Status", "#1002"),
+    ("profile-paypal", "paypal_activity", "Transaction ID", "Gross", "Currency", None, "SYN-PAYPAL-TXN-02"),
+    ("profile-woocommerce", "woocommerce_orders", "order_id", "order_total", "order_currency", None, "00102"),
+    ("profile-bank", "bank_activity", None, "Amount", None, None, None),
+)
 
 
 def read_json(path):
@@ -32,6 +39,65 @@ def compare(source, table, mapping=MAPPING):
 
 
 class ReconcileCoreTests(unittest.TestCase):
+    def test_documented_profiles_preserve_headers_and_confirmed_findings(self):
+        for fixture, profile_id, column, amount, currency, refund, missing_id in PROFILE_FIXTURES:
+            with self.subTest(fixture=fixture):
+                source, table, mapping_path = fixture_paths(fixture)
+                left = parse_export(source.read_text(encoding="utf-8"))
+                right = parse_export(table.read_text(encoding="utf-8"))
+                detected = detect_header_profile(left)
+                self.assertEqual(detected["id"], profile_id)
+                self.assertEqual(detected["suggestions"], dict(id=column, amount=amount, currency=currency, refund=refund))
+                mapping = read_json(mapping_path)
+                result = reconcile(left, right, mapping)
+                used = {field: mapping["source"].get(field) for field in FIELDS}
+                self.assertEqual(result["headerProfiles"]["source"], {**detected, "used": used})
+                self.assertEqual(result["headerProfiles"]["table"]["id"], profile_id)
+                self.assertEqual([record["id"] for record in result["buckets"]["MISSING_IN_TABLE"]],
+                                 [missing_id] if missing_id else [])
+                if fixture == "profile-bank":
+                    self.assertEqual(result["status"], "BLOCKED")
+                    self.assertEqual(result["headerProfiles"]["table"]["columns"], {"debit": "Debit", "credit": "Credit"})
+                if fixture == "profile-paypal":
+                    self.assertEqual(result["headerProfiles"]["table"]["suggestions"]["amount"], "Gross")
+                    self.assertEqual(result["headerProfiles"]["table"]["used"]["amount"], "Net")
+                    self.assertEqual([match["side"] for match in result["amountBasis"]["feeMatches"]],
+                                     ["source", "table"])
+
+    def test_partial_and_ambiguous_headers_never_guess_id_or_amount(self):
+        stripe = detect_header_profile(parse_export("Source,Amount,Fee,Net,Currency,Type,Created (UTC)\n"))
+        self.assertEqual(stripe["id"], "stripe_balance")
+        self.assertIsNone(stripe["suggestions"]["id"])
+        self.assertEqual(stripe["columns"]["reference"], "Source")
+        shopify = detect_header_profile(parse_export("Name,Subtotal,Currency,Financial Status,Created at\n"))
+        self.assertEqual(shopify["id"], "shopify_orders")
+        self.assertIsNone(shopify["suggestions"]["amount"])
+        self.assertEqual(shopify["columns"]["subtotal"], "Subtotal")
+        for columns, candidates in (
+            ("Date,Description,Amount,Debit,Credit", ["bank_activity"]),
+            ("order_id,Order ID,order_date,status,order_total,order_currency", ["woocommerce_orders"]),
+            ("order_id,order_date,status,order_total,Total,order_currency", ["woocommerce_orders"]),
+            ("order_id,order_date,status,order_total,order_currency,Currency", ["woocommerce_orders"]),
+            ("id,Source,Amount,Gross,Fee,Net,Currency,Type,Created (UTC)", ["stripe_balance"]),
+            ("balance_transaction_id,reporting_category,Transaction ID,Gross,Fee,Net,Currency,Status,Type",
+             ["stripe_balance", "paypal_activity"]),
+        ):
+            with self.subTest(columns=columns):
+                self.assertEqual(detect_header_profile(parse_export(columns + "\n")),
+                                 {"status": "ambiguous", "candidates": candidates})
+        self.assertEqual(detect_header_profile(parse_export(HEADER)), {"status": "unknown"})
+        self.assertEqual(detect_header_profile(parse_export('{"Date":"2025-01-15","Description":"A","Amount":"3"}')),
+                         {"status": "unknown"})
+
+    def test_shopify_line_items_keep_id_ambiguity_visible(self):
+        source, table, mapping = fixture_paths("profile-shopify")
+        result = compare(source.read_text(encoding="utf-8") + "#1002,,,,,,,Synthetic extra item\n",
+                         table.read_text(encoding="utf-8"), read_json(mapping))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertFalse(result["buckets"]["MISSING_IN_TABLE"])
+        self.assertTrue(any(issue["id"] == "#1002" and "duplicated" in issue["reason"] for issue in result["issues"]))
+        self.assertIn("one complete row per order", result["headerProfiles"]["source"]["notes"][1])
+
     def test_four_presets_match_full_browser_results(self):
         for name in ("shopify", "stripe", "gumroad", "paypal"):
             with self.subTest(name=name):
@@ -195,7 +261,7 @@ class ReconcileCoreTests(unittest.TestCase):
 
     def test_supplemental_browser_snapshots_match_cli(self):
         cases = read_json(FIXTURES / "browser-parity.json")
-        self.assertEqual(len(cases), 18)
+        self.assertEqual(len(cases), 25)
         for index, case in enumerate(cases):
             with self.subTest(index=index):
                 result = compare(case["source"], case["table"], case["mapping"])
@@ -211,6 +277,31 @@ class ReconcileCommandTests(unittest.TestCase):
              "--table", str(table), "--mapping", str(mapping), *map(str, options)],
             cwd=workdir, text=True, encoding="utf-8", capture_output=True,
         )
+
+    def test_detect_reads_local_headers_without_writing_reports(self):
+        source, table, mapping = fixture_paths("profile-paypal")
+        with tempfile.TemporaryDirectory() as run:
+            command = [sys.executable, "-B", str(ROOT / "reconcile_diff.py"), "--source", str(source),
+                       "--table", str(table)]
+            output = subprocess.run([*command, "--detect"], cwd=run, capture_output=True, encoding="utf-8", check=True)
+            detected = json.loads(output.stdout)
+            self.assertEqual(detected["source"]["suggestions"]["amount"], "Gross")
+            self.assertEqual(detected["table"]["suggestions"]["id"], "Transaction ID")
+            self.assertEqual(list(Path(run).iterdir()), [])
+            for options in ([], ["--detect", "--mapping", str(mapping)]):
+                invalid = subprocess.run([*command, *options], cwd=run, capture_output=True, encoding="utf-8")
+                self.assertEqual(invalid.returncode, 2)
+                self.assertEqual(list(Path(run).iterdir()), [])
+
+    def test_report_shows_suggested_and_explicitly_mapped_columns(self):
+        with tempfile.TemporaryDirectory() as run:
+            result = self.invoke(run, fixture_paths("profile-paypal"))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            html = (Path(run) / "reconciliation.html").read_text(encoding="utf-8")
+            markdown = (Path(run) / "reconciliation.md").read_text(encoding="utf-8")
+            self.assertIn("PayPal Activity Download", html)
+            self.assertIn("<td>Destination B</td><td>Amount</td><td>Gross</td><td>Net</td>", html)
+            self.assertIn("| Destination B | Amount | Gross | Net |", markdown)
 
     def test_cli_emits_and_refreshes_three_outputs_for_each_supported_format(self):
         languages = {"shopify": "en", "stripe": "zh", "gumroad": "en", "paypal": "zh"}

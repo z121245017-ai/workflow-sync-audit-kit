@@ -1,0 +1,2 @@
+balance_transaction_id,source_id,gross,fee,net,currency,reporting_category,created_utc
+txn_SYN_001,ch_SYN_001,12.26,0.49,11.77,USD,charge,2025-01-15 12:00:00

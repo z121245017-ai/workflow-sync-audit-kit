@@ -19,6 +19,27 @@ python3 -B reconcile_diff.py \
 
 The three output names above are also the defaults. Use `--lang zh` for Chinese. Open the standalone HTML in a browser and print or save it as PDF. Rerunning the command can refresh the report files. Choose three output paths distinct from each other and the input files, including the mapping.
 
+## Preview CSV column suggestions
+
+```sh
+python3 -B reconcile_diff.py \
+  --source fixtures/profile-paypal/source.csv \
+  --table fixtures/profile-paypal/table.csv \
+  --detect
+```
+
+This mode prints the source and destination profiles, exact column suggestions, and review notes as JSON. It leaves the files untouched. Review the suggestions and record your selection in a separate `--mapping` JSON file for the comparison. The Markdown and HTML reports show headers detected on each side, the suggested columns, and the columns actually used. Confirm that the keys in both exports refer to the same account, record type, and time window.
+
+| Profile | Mapping and review |
+| --- | --- |
+| Stripe balance transactions | Select the balance transaction ID and Gross or Amount. Source identifies a related object. The itemized Balance report uses major currency units. Exports vary by Stripe report. [Balance report columns](https://docs.stripe.com/reports/report-types/balance) · [Dashboard export comparison](https://support.stripe.com/questions/compare-dashboard-exports-to-financial-reports) |
+| Shopify orders | Select Name, Total, Currency, and Financial Status. A subtotal-only file leaves the amount suggestion empty. Prepare one complete row per order when an export contains separate line items. [Shopify order export](https://help.shopify.com/en/manual/fulfillment/managing-orders/exporting-orders) |
+| PayPal Activity Download | Select Transaction ID, Gross, and Currency. Fee, Net, Status, and any parent reference are visible as related columns. Confirm refund state separately from activity status. [PayPal report columns](https://developer.paypal.com/reports/activity-download/) |
+| WooCommerce orders | Prefer the native Order ID when the export includes both it and a sequential order number. Confirm payment refunds separately from order status. [WooCommerce order column mapping](https://woocommerce.com/document/import-and-export-of-woocommerce-orders/) |
+| QuickBooks / Xero-style bank activity | Verify the account convention and the basis of Amount. With separate Debit and Credit columns, prepare a signed amount before comparing. Select a stable matching ID explicitly when the sheet provides only descriptions or references. [QuickBooks accepted CSV shapes](https://quickbooks.intuit.com/learn-support/en-us/help-article/bank-transactions/format-csv-files-excel-bank-transactions-quickbooks/L4BjLWckq_US_en_US) · [Xero bank CSV fields](https://central.xero.com/0/article/Import-a-CSV-bank-statement) |
+
+Overlapping profiles, conflicting amount columns, and colliding normalized headers require manual mapping. CSV suggestions depend on the columns present. A customized or localized export may need explicit column choices.
+
 ## Data and comparison evidence
 
 The input reader accepts CSV, JSON records or a recognized root array such as `sales` or `records`, and JSONL. File extensions select the parser. Use `--source-format` or `--table-format` to override detection. CSV uses its first record as the header. JSON nested leaves use dotted paths, with literal dots and backslashes escaped in a path. For example, `fields.Currency` identifies a nested key.
@@ -48,4 +69,4 @@ The CSV quotes special characters and protects formula-like IDs with an apostrop
 python3 -B -m unittest discover -s . -v
 ```
 
-The synthetic Shopify, Stripe, Gumroad, and PayPal fixtures include full browser-result snapshots. The suite compares 18 checked-in browser result and CSV snapshots. The browser repository is optional.
+The synthetic Shopify, Stripe, Gumroad, and PayPal presets include full browser-result snapshots. Five additional `profile-*` fixture sets use documented headers with synthetic values. The suite compares 25 checked-in browser snapshots, including findings, evidence fields, currency totals, and generated CSV. It can run independently of the browser source.

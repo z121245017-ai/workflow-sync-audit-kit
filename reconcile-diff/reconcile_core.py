@@ -44,6 +44,21 @@ ESCAPED_LABEL_CHAR = re.compile(r"\\[\\.]")
 CURRENCY_PATTERN = re.compile(r"[A-Z][A-Z0-9]{2,7}")
 LINE_BREAK = re.compile(r"\r\n|\r|\n")
 FORMULA_PREFIXES = frozenset("=+@-＝＋＠－")
+HEADER_KEY = re.compile(r"[^a-z0-9]+")
+PROFILE_LABELS = {
+    "stripe_balance": "Stripe Balance Transactions",
+    "shopify_orders": "Shopify Orders",
+    "paypal_activity": "PayPal Activity Download",
+    "woocommerce_orders": "WooCommerce Orders",
+    "bank_activity": "QuickBooks / Xero-style bank activity",
+}
+PROFILE_NOTES = {
+    "stripe_balance": "Source identifies a related object. Select a balance transaction ID for matching.",
+    "shopify_orders": "Prepare one complete row per order before comparing an export with extra line items.",
+    "paypal_activity": "Confirm order refund state separately from Activity Status and Type.",
+    "woocommerce_orders": "Confirm payment refund state separately from Order Status.",
+    "bank_activity": "Confirm the basis of Amount. Convert Debit and Credit to a signed amount with your account convention.",
+}
 
 
 class ExportInputError(ValueError):
@@ -236,6 +251,82 @@ def parse_export(text, format="auto"):
             return {**_parse_json_lines(content), "format": "jsonl"}
         raise ExportInputError("Invalid JSON. Check the export and try again.") from None
     return {**_parse_json_document(obj), "format": "json"}
+
+
+def detect_header_profile(export):
+    """Suggest columns from a conservative CSV signature without changing any mappings."""
+    if export.get("format") != "csv":
+        return {"status": "unknown"}
+    labels = {}
+    for name in export["columns"]:
+        key = HEADER_KEY.sub("", name.strip(WHITESPACE).lower())
+        if key:
+            labels.setdefault(key, []).append(name)
+
+    def has(*keys):
+        return all(key in labels for key in keys)
+
+    def has_any(*keys):
+        return any(key in labels for key in keys)
+
+    def pick(*keys):
+        found = [label for key in keys for label in labels.get(key, ())]
+        return found[0] if len(found) == 1 else None
+
+    matches = []
+    stripe_itemized = has("balancetransactionid", "gross", "fee", "net", "currency", "reportingcategory")
+    stripe_dashboard = has_any("id", "source") and has("amount", "fee", "net", "currency", "type", "createdutc")
+    if stripe_itemized or stripe_dashboard:
+        matches.append("stripe_balance")
+    if has("name", "currency", "financialstatus", "createdat") and has_any("total", "subtotal"):
+        matches.append("shopify_orders")
+    if has("transactionid", "gross", "fee", "net", "currency", "status", "type"):
+        matches.append("paypal_activity")
+    if (has_any("orderid", "ordernumber") and has_any("ordertotal", "total")
+            and has_any("ordercurrency", "currency") and has("orderdate", "status")):
+        matches.append("woocommerce_orders")
+    bank_amount, bank_split = has("amount"), has("debit", "credit")
+    if not matches and has("date") and has_any("description", "name", "payee") and (bank_amount or bank_split):
+        matches.append("bank_activity")
+
+    if not matches:
+        return {"status": "unknown"}
+    profile = matches[0]
+    competing = (
+        len(matches) > 1 or any(len(values) > 1 for values in labels.values())
+        or (profile == "stripe_balance" and (has("gross", "amount") or has("balancetransactionid", "id")))
+        or (profile == "woocommerce_orders" and (has("ordertotal", "total") or has("ordercurrency", "currency")))
+        or (profile == "bank_activity" and bank_amount and bank_split)
+    )
+    if competing:
+        return {"status": "ambiguous", "candidates": matches}
+
+    fields = {"id": None, "amount": None, "currency": pick("currency"), "refund": None}
+    if profile == "stripe_balance":
+        fields.update(id=pick("balancetransactionid", "id"), amount=pick("gross", "amount"))
+        columns = {"fee": pick("fee"), "net": pick("net"), "status": pick("type") or pick("reportingcategory"),
+                   "reference": pick("sourceid", "source")}
+    elif profile == "shopify_orders":
+        fields.update(id=pick("name"), amount=pick("total"), refund=pick("financialstatus"))
+        columns = {"status": fields["refund"], "subtotal": pick("subtotal"), "refundedAmount": pick("refundedamount")}
+    elif profile == "paypal_activity":
+        fields.update(id=pick("transactionid"), amount=pick("gross"))
+        columns = {"fee": pick("fee"), "net": pick("net"), "status": pick("status"), "reference": pick("referencetxnid")}
+    elif profile == "woocommerce_orders":
+        fields.update(id=pick("orderid") or pick("ordernumber"), amount=pick("ordertotal", "total"),
+                      currency=pick("ordercurrency", "currency"))
+        columns = {"status": pick("status"), "reference": pick("ordernumber") if has("orderid") else None}
+    else:
+        fields.update(id=pick("transactionid"), amount=pick("amount"))
+        columns = {"debit": pick("debit"), "credit": pick("credit")}
+    return {
+        "status": "detected",
+        "id": profile,
+        "label": PROFILE_LABELS[profile],
+        "suggestions": fields,
+        "columns": {role: column for role, column in columns.items() if column is not None},
+        "notes": ["Verify that both exports use the same type of ID.", PROFILE_NOTES[profile]],
+    }
 
 
 def _normalize_amount(text, scale):
@@ -527,6 +618,12 @@ def reconcile(source, table, mapping):
         "issues": issues,
         "totals": {"missing": _totals(missing), "duplicate": _totals(extra_rows), "orphan": _totals(orphan)},
     }
+    profiles = {"source": detect_header_profile(source), "table": detect_header_profile(table)}
+    if any(profile["status"] != "unknown" for profile in profiles.values()):
+        result["headerProfiles"] = {
+            side: {**profiles[side], "used": fields}
+            for side, fields in (("source", source_fields), ("table", table_fields))
+        }
     bases = {
         "source": _amount_basis(source_fields["amount"], source.get("format")),
         "table": _amount_basis(table_fields["amount"], table.get("format")),

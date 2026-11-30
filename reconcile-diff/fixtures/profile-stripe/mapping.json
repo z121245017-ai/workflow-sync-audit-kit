@@ -1,0 +1,4 @@
+{
+  "source": {"id": "balance_transaction_id", "amount": "gross", "currency": "currency"},
+  "table": {"id": "balance_transaction_id", "amount": "gross", "currency": "currency"}
+}

@@ -1,0 +1,4 @@
+{
+  "source": {"id": "order_id", "amount": "order_total", "currency": "order_currency"},
+  "table": {"id": "order_id", "amount": "order_total", "currency": "order_currency"}
+}

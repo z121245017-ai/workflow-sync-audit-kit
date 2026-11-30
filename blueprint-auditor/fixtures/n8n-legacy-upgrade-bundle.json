@@ -1,0 +1,32 @@
+[
+  {
+    "id": "synthetic-parent",
+    "name": "Synthetic legacy parent",
+    "active": false,
+    "nodes": [
+      {"name":"Legacy start","type":"n8n-nodes-base.start","typeVersion":1,"position":[0,0],"parameters":{}},
+      {"name":"Read configured mode","type":"n8n-nodes-base.code","typeVersion":2,"position":[240,0],"parameters":{"language":"javaScript","jsCode":"return [{ json: { mode: $env.EXAMPLE_MODE, value: $evaluateExpression('demo') } }];"}},
+      {"name":"Call synthetic child","type":"n8n-nodes-base.executeWorkflow","typeVersion":1.1,"position":[480,0],"parameters":{"source":"database","workflowId":{"__rl":true,"mode":"id","value":"synthetic-child"},"options":{"waitForSubWorkflow":true}}},
+      {"name":"Legacy branch setting","type":"n8n-nodes-base.if","typeVersion":2,"position":[720,0],"alwaysOutputData":true,"parameters":{"conditions":{}}}
+    ],
+    "connections": {
+      "Legacy start": {"main":[[{"node":"Read configured mode","type":"main","index":0}]]},
+      "Read configured mode": {"main":[[{"node":"Call synthetic child","type":"main","index":0}]]},
+      "Call synthetic child": {"main":[[{"node":"Legacy branch setting","type":"main","index":0}]]}
+    }
+  },
+  {
+    "id": "synthetic-child",
+    "name": "Synthetic legacy child",
+    "active": false,
+    "nodes": [
+      {"name":"From parent","type":"n8n-nodes-base.executeWorkflowTrigger","typeVersion":1.1,"position":[0,0],"parameters":{}},
+      {"name":"Wait for replay","type":"n8n-nodes-base.wait","typeVersion":1.1,"position":[240,0],"parameters":{"resume":"timeInterval","amount":3,"unit":"minutes"}},
+      {"name":"Legacy image transform","type":"n8n-nodes-base.editImage","typeVersion":1.1,"position":[480,0],"parameters":{"operation":"resize"}}
+    ],
+    "connections": {
+      "From parent": {"main":[[{"node":"Wait for replay","type":"main","index":0}]]},
+      "Wait for replay": {"main":[[{"node":"Legacy image transform","type":"main","index":0}]]}
+    }
+  }
+]

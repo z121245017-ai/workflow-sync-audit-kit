@@ -50,7 +50,7 @@ async function main() {
     return 2;
   }
   if (values.help) {
-    process.stdout.write(`${usage}\nUse - to read JSON from stdin. Default output: markdown.\n`);
+    process.stdout.write(`${usage}\nUse - to read JSON from stdin. Accepts Make, n8n, or an n8n export bundle. Default output: markdown.\n`);
     return 0;
   }
   if (positionals.length !== 1 || !['json', 'markdown'].includes(values.format)) {
@@ -79,7 +79,7 @@ async function main() {
       process.stderr.write('The audit could not be completed.\n');
       return 1;
     }
-    process.stderr.write('Invalid input. Supply a supported Make blueprint or n8n workflow JSON export.\n');
+    process.stderr.write('Invalid input. Supply a supported Make blueprint, n8n workflow, or n8n workflow bundle as JSON.\n');
     return 2;
   }
 }

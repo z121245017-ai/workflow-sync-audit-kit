@@ -1,0 +1,2 @@
+order_id,order_number,order_date,status,order_total,order_currency
+00101,10001,01/15/2025 12:00:00,completed,29.90,EUR

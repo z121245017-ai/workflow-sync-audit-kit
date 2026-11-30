@@ -1,0 +1,37 @@
+name: Workflow Sync Audit
+description: Check exported Make and n8n workflows for sync risks and n8n upgrade blockers.
+inputs:
+  path:
+    description: Workspace-relative workflow JSON file, directory or glob.
+    required: true
+  mode:
+    description: Check all findings, upgrades only, or sync only.
+    default: all
+  fail-on:
+    description: Fail on an upgrade blocker, any risk or blocker, or neither.
+    default: blocker
+outputs:
+  workflow_count:
+    description: Number of workflows parsed from valid files.
+    value: ${{ steps.audit.outputs.workflow_count }}
+  sync_risk_count:
+    description: Sync risk count, or zero when disabled by mode.
+    value: ${{ steps.audit.outputs.sync_risk_count }}
+  upgrade_blocker_count:
+    description: n8n upgrade blocker count, or zero when disabled by mode.
+    value: ${{ steps.audit.outputs.upgrade_blocker_count }}
+  scan_status:
+    description: Complete, invalid or error. Check this before relying on the counts.
+    value: ${{ steps.audit.outputs.scan_status }}
+runs:
+  using: composite
+  steps:
+    - id: audit
+      name: Scan workflow exports
+      shell: bash
+      env:
+        WORKFLOW_SYNC_ACTION_ROOT: ${{ github.action_path }}
+        WORKFLOW_SYNC_INPUT_PATH: ${{ inputs.path }}
+        WORKFLOW_SYNC_INPUT_MODE: ${{ inputs.mode }}
+        WORKFLOW_SYNC_INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: node "$WORKFLOW_SYNC_ACTION_ROOT/bin/github-action.mjs"

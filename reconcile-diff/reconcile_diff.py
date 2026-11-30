@@ -12,7 +12,7 @@ import sys
 import tempfile
 import unicodedata
 
-from reconcile_core import ExportInputError, build_backfill_csv, parse_export, reconcile
+from reconcile_core import PROFILE_LABELS, ExportInputError, build_backfill_csv, detect_header_profile, parse_export, reconcile
 
 
 BUCKETS = (
@@ -58,6 +58,20 @@ LABELS = {
         "fee_matches": "Differences consistent with the signed fee",
         "basis_note": "Selected columns may use different amount bases. Confirm gross, net, and fee before acting on a difference.",
         "amount_note": "Review blocked amounts. For one comma without a dot, declare the decimal separator for that input before comparing.",
+        "profiles": "Detected CSV header profiles",
+        "profile": "Profile",
+        "profile_notes": "Review notes",
+        "profile_ambiguous": "Ambiguous",
+        "profile_unknown": "No profile detected",
+        "mappings": "Suggested and used columns",
+        "suggested": "Suggested",
+        "used": "Used",
+        "related": "Related field",
+        "reference": "Reference",
+        "subtotal": "Subtotal",
+        "refundedAmount": "Refunded amount",
+        "debit": "Debit",
+        "credit": "Credit",
         "none": "None in the available evidence.",
         "refunded": "Refunded",
         "not_refunded": "Not refunded",
@@ -102,6 +116,20 @@ LABELS = {
         "fee_matches": "差额与带正负号的手续费吻合",
         "basis_note": "所选列可能采用不同金额口径。处理差异前，请先确认毛额、净额和手续费。",
         "amount_note": "请检查被阻塞的金额。数值只有一个逗号且没有小数点时，须先为该侧明确小数分隔符。",
+        "profiles": "CSV 表头识别",
+        "profile": "表头档案",
+        "profile_notes": "复核说明",
+        "profile_ambiguous": "存在歧义",
+        "profile_unknown": "未识别",
+        "mappings": "建议列与实际使用列",
+        "suggested": "建议列",
+        "used": "实际使用",
+        "related": "关联字段",
+        "reference": "关联参考",
+        "subtotal": "小计",
+        "refundedAmount": "已退款金额",
+        "debit": "借方",
+        "credit": "贷方",
         "none": "现有证据未发现该类差异。",
         "refunded": "已退款",
         "not_refunded": "未退款",
@@ -119,6 +147,14 @@ CHINESE_ISSUES = {
     "Mapped value is invalid.": "映射字段的值无法识别。",
     "An order ID mapping is required.": "需要映射订单 ID。",
     "Source order ID is duplicated.": "源账单中存在重复的订单 ID。",
+}
+CHINESE_PROFILE_NOTES = {
+    "Verify that both exports use the same type of ID.": "请确认两份导出使用同一种 ID。",
+    "Source identifies a related object. Select a balance transaction ID for matching.": "Source 指向关联对象。请选择余额交易 ID 进行匹配。",
+    "Prepare one complete row per order before comparing an export with extra line items.": "有多条商品明细时，请先整理成每笔订单一条完整记录。",
+    "Confirm order refund state separately from Activity Status and Type.": "请独立核对订单退款状态，并核查 Activity 的 Status 和 Type。",
+    "Confirm payment refund state separately from Order Status.": "请独立核对付款退款状态，并核查订单 Status。",
+    "Confirm the basis of Amount. Convert Debit and Credit to a signed amount with your account convention.": "请确认 Amount 的金额口径。按账户约定将借方和贷方转换为带符号金额。",
 }
 PRINT_STYLE = """
 :root { color-scheme: light; }
@@ -154,6 +190,33 @@ def record_evidence(record, labels):
 
 def money_totals(records):
     return ", ".join(f'{entry["currency"]} {entry["amount"]}' for entry in records) or "—"
+
+
+def header_profile_sections(profiles, labels, lang):
+    summaries = []
+    mappings = []
+    for side, profile in profiles.items():
+        status = profile["status"]
+        if status == "detected":
+            name = profile["label"]
+        elif status == "ambiguous":
+            name = labels["profile_ambiguous"] + " (" + ", ".join(
+                PROFILE_LABELS[candidate] for candidate in profile["candidates"]) + ")"
+        else:
+            name = labels["profile_unknown"]
+        notes = profile.get("notes", ())
+        if lang == "zh":
+            notes = [CHINESE_PROFILE_NOTES.get(note, note) for note in notes]
+        summaries.append([labels[side], name, "\n".join(notes) or "—"])
+        suggestions = profile.get("suggestions", {})
+        for field in FIELDS:
+            mappings.append([labels[side], labels[field], suggestions.get(field) or "—", profile["used"][field] or "—"])
+        for field, column in profile.get("columns", {}).items():
+            mappings.append([labels[side], labels["related"] + " · " + labels[field], column, "—"])
+    return [
+        (labels["profiles"], [labels["side"], labels["profile"], labels["profile_notes"]], summaries),
+        (labels["mappings"], [labels["side"], labels["field"], labels["suggested"], labels["used"]], mappings),
+    ]
 
 
 def report_sections(result, lang):
@@ -200,6 +263,8 @@ def report_sections(result, lang):
                 [match["id"], str(match["sourceRow"]), str(match["tableRow"]), labels[match["side"]]]
                 for match in bases["feeMatches"]
             ]))
+    if "headerProfiles" in result:
+        sections[1:1] = header_profile_sections(result["headerProfiles"], labels, lang)
     return sections
 
 
@@ -372,7 +437,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Compare two local transaction exports and write three reports.")
     parser.add_argument("--source", type=Path, required=True, help="Source CSV, JSON, or JSONL export")
     parser.add_argument("--table", type=Path, required=True, help="Destination export")
-    parser.add_argument("--mapping", type=Path, required=True, help="JSON mapping with source and table sections")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--mapping", type=Path, help="JSON mapping with source and table sections")
+    mode.add_argument("--detect", action="store_true", help="Print CSV header suggestions as JSON without writing reports")
     parser.add_argument("--lang", choices=("en", "zh"), default="en", help="Report language (default: en)")
     for side in ("source", "table"):
         parser.add_argument("--" + side + "-format", choices=("auto", "csv", "json", "jsonl"),
@@ -382,18 +449,20 @@ def main(argv=None):
     parser.add_argument("--out-missing-csv", type=Path, default=Path("missing-backfill.csv"), help="Missing order CSV")
     args = parser.parse_args(argv)
 
-    inputs = [("--source", args.source), ("--table", args.table), ("--mapping", args.mapping)]
+    inputs = [("--source", args.source), ("--table", args.table)]
     outputs = [("--out-md", args.out_md), ("--out-html", args.out_html),
                ("--out-missing-csv", args.out_missing_csv)]
     try:
-        validate_output_paths(inputs, outputs)
-        mapping_text = open_text(args.mapping, "--mapping", encoding="utf-8-sig")
-        try:
-            mapping = json.loads(mapping_text)
-        except (json.JSONDecodeError, RecursionError):
-            raise CliError("--mapping must contain a valid JSON object.") from None
-        if not isinstance(mapping, dict):
-            raise CliError("--mapping must contain a JSON object with the column mappings.")
+        if not args.detect:
+            inputs.append(("--mapping", args.mapping))
+            validate_output_paths(inputs, outputs)
+            mapping_text = open_text(args.mapping, "--mapping", encoding="utf-8-sig")
+            try:
+                mapping = json.loads(mapping_text)
+            except (json.JSONDecodeError, RecursionError):
+                raise CliError("--mapping must contain a valid JSON object.") from None
+            if not isinstance(mapping, dict):
+                raise CliError("--mapping must contain a JSON object with the column mappings.")
 
         exports = []
         for side in ("source", "table"):
@@ -403,6 +472,11 @@ def main(argv=None):
                 exports.append(parse_export(open_text(path, "--" + side), fmt))
             except ExportInputError as error:
                 raise CliError("--" + side + ": " + str(error)) from None
+        if args.detect:
+            print(json.dumps({
+                side: detect_header_profile(export) for side, export in zip(("source", "table"), exports)
+            }, ensure_ascii=False, indent=2))
+            return 0
         result = reconcile(*exports, mapping)
         sections = report_sections(result, args.lang)
         write_reports(inputs, outputs, [

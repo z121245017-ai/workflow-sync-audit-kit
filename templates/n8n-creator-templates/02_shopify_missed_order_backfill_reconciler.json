@@ -1,0 +1,424 @@
+{
+  "name": "Find missing Shopify orders in Airtable with a closed reconciliation window",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        20,
+        260
+      ],
+      "id": "e7337c90-d982-4af0-a1a8-b58d59b11806",
+      "name": "Run hourly"
+    },
+    {
+      "parameters": {
+        "jsCode": "const shopDomain = 'your-store.myshopify.invalid';\nconst airtableOrigin = 'https://api.airtable.invalid';\nconst airtableBase = 'REPLACE_BASE_ID';\nconst airtableTable = 'REPLACE_TABLE_ID';\nconst airtableView = 'REPLACE_VIEW_ID';\nconst apiVersion = '2026-10';\n\nif (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.myshopify\\.com$/.test(shopDomain) ||\n    airtableOrigin !== 'https://api.airtable.com' ||\n    !/^app[A-Za-z0-9]+$/.test(airtableBase) ||\n    !/^tbl[A-Za-z0-9]+$/.test(airtableTable) ||\n    !/^viw[A-Za-z0-9]+$/.test(airtableView)) {\n  throw new Error('Configure the shop and Airtable view before enabling this workflow.');\n}\n\n// A new hourly run overlaps its predecessor by two hours. Comparison uses\n// the same UTC bounds on both sides, with a two-hour lag for ordinary sync.\nconst hour = 60 * 60 * 1000;\nconst anchor = Math.floor(Date.now() / hour) * hour;\nconst end = new Date(anchor - 2 * hour).toISOString();\nconst start = new Date(anchor - 5 * hour).toISOString();\nconst created = '{Shopify Created At}';\nconst lower = 'DATETIME_PARSE(\"' + start + '\")';\nconst upper = 'DATETIME_PARSE(\"' + end + '\")';\nconst airtableFilter = 'OR(' + created + '=BLANK(),AND(NOT(IS_BEFORE(' + created +\n  ',' + lower + ')),IS_BEFORE(' + created + ',' + upper + ')))';\nreturn [{ json: {\n  window: { start, end },\n  shopifyUrl: 'https://' + shopDomain + '/admin/api/' + apiVersion + '/graphql.json',\n  shopifySearch: \"created_at:>='\" + start + \"' created_at:<'\" + end + \"'\",\n  airtableUrl: airtableOrigin + '/v0/' + airtableBase + '/' + airtableTable,\n  airtableView,\n  airtableFilter,\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        260
+      ],
+      "id": "94eaace5-8aeb-4500-b09a-44f5c6bb2fe7",
+      "name": "Set reconciliation window",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.shopifyUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Shopify-Search-Query-Debug",
+              "value": "1"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"query CompareWindow($filter: String!, $cursor: String) { orders(first: 100, after: $cursor, query: $filter, sortKey: ID) { nodes { id createdAt } pageInfo { hasNextPage endCursor } } }\", variables: { filter: $json.shopifySearch, cursor: null } }) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "body",
+                    "name": "variables",
+                    "value": "={{ { filter: $json.shopifySearch, cursor: $response.body?.data?.orders?.pageInfo?.endCursor ?? null } }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body?.data?.orders?.pageInfo?.hasNextPage !== true || !!$response.body?.errors?.length }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20,
+              "requestInterval": 1000
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        560,
+        260
+      ],
+      "id": "53bbbf26-c961-4061-9e63-ce802a58d9b9",
+      "name": "Read Shopify order pages",
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
+    },
+    {
+      "parameters": {
+        "jsCode": "const { window, airtableUrl, airtableView, airtableFilter } = $('Set reconciliation window').first().json;\nconst pages = $input.all().map(item => item.json);\nconst start = Date.parse(window.start);\nconst end = Date.parse(window.end);\nconst orders = new Map();\nconst duplicates = new Set();\nconst cursors = new Set();\nlet previousId = 0n;\n\nif (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) throw new Error('Invalid window.');\nif (!pages.length || pages.length > 20) throw new Error('Incomplete Shopify pagination.');\nfor (const [index, page] of pages.entries()) {\n  const errors = page.body?.errors;\n  const warnings = page.body?.extensions?.search;\n  if (page.statusCode !== 200 || (errors !== undefined && (!Array.isArray(errors) || errors.length)) ||\n      (warnings !== undefined && (!Array.isArray(warnings) || warnings.some(entry => entry?.warnings?.length)))) {\n    throw new Error('Shopify returned a request error or search warning.');\n  }\n  const result = page.body?.data?.orders;\n  const info = result?.pageInfo;\n  if (!Array.isArray(result?.nodes) || result.nodes.length > 100 || typeof info?.hasNextPage !== 'boolean' ||\n      info.hasNextPage !== (index < pages.length - 1)) {\n    throw new Error('Shopify did not return a complete window.');\n  }\n  if (info.hasNextPage && (typeof info.endCursor !== 'string' || !info.endCursor || !result.nodes.length)) {\n    throw new Error('Invalid Shopify cursor.');\n  }\n  if (info.endCursor !== null && info.endCursor !== undefined) {\n    if (typeof info.endCursor !== 'string' || !info.endCursor || cursors.has(info.endCursor)) {\n      throw new Error('Repeated or malformed Shopify cursor.');\n    }\n    cursors.add(info.endCursor);\n  }\n  for (const order of result.nodes) {\n    const match = typeof order?.id === 'string' && /^gid:\\/\\/shopify\\/Order\\/([1-9][0-9]{0,24})$/.exec(order.id);\n    const timestamp = typeof order?.createdAt === 'string' && /(?:Z|[+-][0-9]{2}:[0-9]{2})$/.test(order.createdAt)\n      ? Date.parse(order.createdAt) : NaN;\n    if (!match || !Number.isFinite(timestamp) || timestamp < start || timestamp >= end) {\n      throw new Error('Invalid or out-of-window Shopify order.');\n    }\n    const id = BigInt(match[1]);\n    if (id < previousId) throw new Error('Shopify pages are out of order.');\n    previousId = id;\n    const createdAt = new Date(timestamp).toISOString();\n    const existing = orders.get(order.id);\n    if (existing && existing.createdAt !== createdAt) throw new Error('Conflicting Shopify order metadata.');\n    if (existing) duplicates.add(order.id);\n    else orders.set(order.id, { shopifyOrderId: order.id, createdAt });\n  }\n}\nreturn [{ json: {\n  window, sourceOrders: [...orders.values()], sourceDuplicateIds: [...duplicates], sourcePages: pages.length,\n  airtableUrl, airtableView, airtableFilter,\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        260
+      ],
+      "id": "873440db-9125-489f-9ac0-a1998fbd3931",
+      "name": "Verify Shopify pages",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.airtableUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ view: $json.airtableView, filterByFormula: $json.airtableFilter, pageSize: 100, fields: ['Shopify Order ID', 'Shopify Created At'] }) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "offset",
+                    "value": "={{ $response.body?.offset }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body?.offset }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20,
+              "requestInterval": 500
+            }
+          },
+          "queryParameterArrays": "brackets"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        260
+      ],
+      "id": "8cc205b1-ebb9-4d64-8f3d-121dc34db1ce",
+      "name": "Read Airtable ledger pages",
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
+    },
+    {
+      "parameters": {
+        "jsCode": "const { window, sourceOrders, sourceDuplicateIds, sourcePages } = $('Verify Shopify pages').first().json;\nconst pages = $input.all().map(item => item.json);\nconst start = Date.parse(window.start);\nconst end = Date.parse(window.end);\nconst target = new Map();\nconst seenRecords = new Set();\nconst offsets = new Set();\nif (!pages.length || pages.length > 20) throw new Error('Incomplete Airtable pagination.');\nfor (const [index, page] of pages.entries()) {\n  const body = page.body;\n  if (page.statusCode !== 200 || !Array.isArray(body?.records) || body.records.length > 100 ||\n      Object.prototype.hasOwnProperty.call(body, 'error')) {\n    throw new Error('Invalid Airtable page.');\n  }\n  const hasOffset = Object.prototype.hasOwnProperty.call(body, 'offset');\n  if (hasOffset !== (index < pages.length - 1)) throw new Error('Airtable window ended before the final page.');\n  if (hasOffset) {\n    if (typeof body.offset !== 'string' || !body.offset || offsets.has(body.offset) || !body.records.length) {\n      throw new Error('Repeated or malformed Airtable offset.');\n    }\n    offsets.add(body.offset);\n  }\n  for (const record of body.records) {\n    const gid = record?.fields?.['Shopify Order ID'];\n    const created = record?.fields?.['Shopify Created At'];\n    const timestamp = typeof created === 'string' && /(?:Z|[+-][0-9]{2}:[0-9]{2})$/.test(created) ? Date.parse(created) : NaN;\n    if (typeof record?.id !== 'string' || !/^rec[A-Za-z0-9]+$/.test(record.id) ||\n        typeof gid !== 'string' || !/^gid:\\/\\/shopify\\/Order\\/[1-9][0-9]{0,24}$/.test(gid) ||\n        !Number.isFinite(timestamp) || timestamp < start || timestamp >= end || seenRecords.has(record.id)) {\n      throw new Error('Invalid, repeated, or out-of-window Airtable ledger row.');\n    }\n    seenRecords.add(record.id);\n    const item = { recordId: record.id, createdAt: new Date(timestamp).toISOString() };\n    if (target.has(gid)) target.get(gid).push(item);\n    else target.set(gid, [item]);\n  }\n}\n\nconst source = new Map(sourceOrders.map(order => [order.shopifyOrderId, order]));\nconst backfillCandidates = [];\nconst targetOnly = [];\nconst createdAtMismatches = [];\nconst duplicateDestinationIds = [];\nfor (const order of sourceOrders) {\n  if (!target.has(order.shopifyOrderId)) {\n    backfillCandidates.push(order);\n    continue;\n  }\n  for (const row of target.get(order.shopifyOrderId)) {\n    if (order.createdAt !== row.createdAt) {\n      createdAtMismatches.push({ shopifyOrderId: order.shopifyOrderId, recordId: row.recordId,\n        sourceCreatedAt: order.createdAt, targetCreatedAt: row.createdAt });\n    }\n  }\n}\nfor (const [shopifyOrderId, rows] of target) {\n  if (!source.has(shopifyOrderId)) targetOnly.push({ shopifyOrderId, rows });\n  if (rows.length > 1) duplicateDestinationIds.push({ shopifyOrderId, recordIds: rows.map(row => row.recordId) });\n}\nconst anomalies = { duplicateSourceIds: sourceDuplicateIds, duplicateDestinationIds, createdAtMismatches };\nconst needsReview = backfillCandidates.length || targetOnly.length || Object.values(anomalies).some(rows => rows.length);\nreturn [{ json: {\n  status: needsReview ? 'review_required' : 'matched',\n  window,\n  counts: { source: source.size, destination: target.size, sourcePages, destinationPages: pages.length },\n  backfillCandidates, targetOnly, anomalies,\n  notice: needsReview ? 'Review candidate rows in the configured store and view before any action.' :\n    'Order IDs and creation times agree within the configured window.',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        260
+      ],
+      "id": "80651603-6e99-4591-a3bb-dbebb08bb5ea",
+      "name": "Reconcile complete windows",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const steps = [\n  'Set reconciliation window', 'Read Shopify order pages', 'Verify Shopify pages',\n  'Read Airtable ledger pages', 'Reconcile complete windows',\n];\nconst rawStage = $prevNode.name;\nreturn [{ json: {\n  status: 'blocked',\n  stage: steps.includes(rawStage) ? rawStage : 'workflow',\n  backfillCandidates: [],\n  targetOnly: [],\n  notice: 'Inspect the failed step, scope, credentials, and page limits before retrying.',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        530
+      ],
+      "id": "ace67ea2-ff4e-4ebf-9e19-d305552457b6",
+      "name": "Emit blocked run notice"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ \"Reconciliation blocked at \" + $json.stage + \". See the saved run notice.\" }}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        530
+      ],
+      "id": "90e02a41-9541-4c99-bd30-94aabd36d73e",
+      "name": "Record blocked execution"
+    },
+    {
+      "parameters": {
+        "content": "## Find Shopify orders missing from Airtable\n\nCheck an hourly snapshot of orders against a ledger for the same store. The output contains candidate rows for review and includes differences in either direction.\n\n### How it works\n\nA closed UTC creation window overlaps the previous hour and allows two hours for normal delivery. Shopify returns order IDs and timestamps in stable ID order. Airtable provides a dedicated store view for the same window. Both reads advance by cursor, and the report checks that the last page arrived. Matching uses the full Shopify order GID. The result lists source-only orders, destination-only rows, duplicate IDs, and differing timestamps. A blocked run leaves the candidate lists empty.\n\n### Setup\n\n1. Enter the store domain, Airtable API origin, and base, table, and view IDs in **Set reconciliation window**.\n\n2. Attach a Shopify read-orders credential using X-Shopify-Access-Token and an Airtable read-only credential using Authorization Bearer. Select both in their Header Auth nodes.\n\n3. Give the view complete coverage of one store. Add the text **Shopify Order ID** and date-time **Shopify Created At** columns. Check a small window and an intentionally incomplete page before enabling the schedule.",
+        "width": 570,
+        "height": 580,
+        "color": 1
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        45
+      ],
+      "id": "fafaa29e-87ff-4654-9c43-336b52930627",
+      "name": "Template overview"
+    },
+    {
+      "parameters": {
+        "content": "### 1. Freeze the comparison window\nBoth reads share UTC [start, end) bounds. The schedule repeats the previous two hours.",
+        "width": 480,
+        "height": 148,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        55
+      ],
+      "id": "f43bbafe-a26f-4522-a200-88c362533feb",
+      "name": "Window settings"
+    },
+    {
+      "parameters": {
+        "content": "### 2. Verify Shopify source pages\nGraphQL reads order IDs with one stable sort order. The cap is 20 pages of up to 100 orders.",
+        "width": 480,
+        "height": 148,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        530,
+        55
+      ],
+      "id": "9524bc16-a8e1-4a81-a24e-fb890aaf89a7",
+      "name": "Shopify pagination"
+    },
+    {
+      "parameters": {
+        "content": "### 3. Verify the ledger and compare IDs\nUse a complete view for one store. Blank timestamps stay in scope and produce a blocked result.",
+        "width": 480,
+        "height": 148,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1070,
+        55
+      ],
+      "id": "5c96e954-fdef-4a25-819c-af7109eb6f02",
+      "name": "Airtable scope and comparison"
+    },
+    {
+      "parameters": {
+        "content": "### Review a blocked run\nInspect the saved notice to find the failed stage. Check credentials, page completion, and view scope before restarting.",
+        "width": 480,
+        "height": 150,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        740,
+        670
+      ],
+      "id": "ffe934f0-90fd-49bc-b7ff-c43dba805c25",
+      "name": "Blocked run output"
+    }
+  ],
+  "connections": {
+    "Run hourly": {
+      "main": [
+        [
+          {
+            "node": "Set reconciliation window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set reconciliation window": {
+      "main": [
+        [
+          {
+            "node": "Read Shopify order pages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Emit blocked run notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Shopify order pages": {
+      "main": [
+        [
+          {
+            "node": "Verify Shopify pages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Emit blocked run notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Shopify pages": {
+      "main": [
+        [
+          {
+            "node": "Read Airtable ledger pages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Emit blocked run notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Airtable ledger pages": {
+      "main": [
+        [
+          {
+            "node": "Reconcile complete windows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Emit blocked run notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconcile complete windows": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Emit blocked run notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit blocked run notice": {
+      "main": [
+        [
+          {
+            "node": "Record blocked execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Etc/UTC",
+    "executionTimeout": 240,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  }
+}

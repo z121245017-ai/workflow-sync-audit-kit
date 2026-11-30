@@ -1,0 +1,3 @@
+Name,Financial Status,Currency,Subtotal,Total,Created at,Refunded Amount,Lineitem name
+#1001,paid,USD,15.00,18.00,2025-01-15 12:00:00 +0000,0.00,Synthetic item A
+#1003,paid,USD,5.00,8.00,2025-01-17 12:00:00 +0000,0.00,Synthetic item C

@@ -1,0 +1,4 @@
+{
+  "source": {"id": "Transaction ID", "amount": "Gross", "currency": "Currency"},
+  "table": {"id": "Transaction ID", "amount": "Net", "currency": "Currency"}
+}

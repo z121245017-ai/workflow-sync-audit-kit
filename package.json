@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Offline tools to review, redact, reconcile, and replay workflow sync evidence",
   "license": "MIT",
+  "bin": { "workflow-sync-audit": "./bin/cli.mjs" },
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "node --test",

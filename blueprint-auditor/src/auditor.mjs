@@ -1,8 +1,11 @@
+import { auditN8nUpgrade, upgradeChecklist, workflowIndex } from './n8n-upgrade.mjs';
+
 export const MAX_INPUT_BYTES = 2 * 1024 * 1024;
 const MAX_VALUES = 60000;
 const MAX_NODES = 500;
 const MAX_EDGES = 3000;
 const MAX_DEPTH = 40;
+const MAX_WORKFLOWS = 100;
 
 export class AuditInputError extends Error {}
 
@@ -116,7 +119,7 @@ function normalizeMake(blueprint, schedule) {
   return graph;
 }
 
-function normalizeN8n(workflow) {
+function normalizeN8n(workflow, allowEmpty = false) {
   const graph = newGraph('n8n');
   graph.errorWorkflow = Boolean(workflow.settings?.errorWorkflow);
   graph.uncertainTopology = !isRecord(workflow.connections);
@@ -159,13 +162,11 @@ function normalizeN8n(workflow) {
       }
     }
   }
-  if (!graph.nodes.length) throw new AuditInputError('The n8n workflow has no nodes.');
+  if (!graph.nodes.length && !allowEmpty) throw new AuditInputError('The n8n workflow has no nodes.');
   return graph;
 }
 
-function workflowGraph(input) {
-  const root = decode(input);
-  walk(root, () => {});
+function workflowGraph(root) {
   const wrapper = isRecord(root?.response) && Object.hasOwn(root.response, 'blueprint') ? root.response : root;
   if (isRecord(root) && Array.isArray(root.nodes)) {
     if (Array.isArray(root.flow) || Array.isArray(root.modules) || wrapper?.blueprint !== undefined) {
@@ -527,28 +528,38 @@ function auditScheduledRead(node, report, upstreamDelay) {
   }
 }
 
-export function auditWorkflow(input) {
-  const graph = workflowGraph(input);
+function inspectGraphs(graphs) {
   const scanner = secretScanner();
-  for (const node of graph.nodes) {
-    const { raw } = node;
-    node.secrets = scanner.scan({
-      parameters: raw.parameters,
-      mapper: raw.mapper,
-      credentials: raw.credentials,
-      filter: raw.filter,
-    });
-    node.info = classify(node, graph.platform);
+  for (const graph of graphs) {
+    for (const node of graph.nodes) {
+      const { raw } = node;
+      node.secrets = scanner.scan({
+        parameters: raw.parameters,
+        mapper: raw.mapper,
+        credentials: raw.credentials,
+        filter: raw.filter,
+      });
+      node.info = classify(node, graph.platform);
+    }
   }
+  return scanner;
+}
+
+function auditGraph(graph, scanner, index = new Map()) {
   const findings = [];
-  function report(node, rule, status, evidence) {
+  function safeNode(node) {
     const prefix = graph.platform === 'make' ? 'Module ' : 'Node ';
     const id = node && graph.platform === 'make' ? scanner.safeId(node.raw.id) : '';
     const ref = node ? graph.platform + ':' + (id || '#' + node.order) : graph.platform;
     const label = node ? scanner.safeLabel(node.label, prefix + (id || node.order)) : 'Workflow';
-    findings.push({ rule, status, node: { ref, label }, evidence, recommendation: RECOMMENDATIONS[rule] });
+    return { ref, label };
   }
-  if (graph.uncertainTopology) {
+  function report(node, rule, status, evidence) {
+    findings.push({ rule, status, node: safeNode(node), evidence, recommendation: RECOMMENDATIONS[rule] });
+  }
+  if (!graph.nodes.length) {
+    report(null, 'SCOPE', 'MANUAL_REVIEW', 'The exported workflow has no nodes to audit.');
+  } else if (graph.uncertainTopology) {
     report(null, 'SCOPE', 'MANUAL_REVIEW', 'Some connections are absent, ambiguous, or unresolvable. The audit cannot establish every execution path.');
   }
   const { seenFromTrigger, createPaths, writebacks, scheduledNodes, unpacedScheduledNodes } = collectPathSignals(graph);
@@ -588,15 +599,109 @@ export function auditWorkflow(input) {
   }
   const risk = findings.filter(({ status }) => status === 'RISK').length;
   const manualReview = findings.length - risk;
-  return {
+  const result = {
     platform: graph.platform,
     status: risk ? 'RISK_FOUND' : manualReview ? 'MANUAL_REVIEW' : 'NO_SIGNALS',
     summary: { nodes: graph.nodes.length, risk, manualReview },
     findings,
   };
+  if (graph.platform === 'n8n') result.upgrade = auditN8nUpgrade(graph, safeNode, index);
+  return result;
+}
+
+function auditBatch(workflows) {
+  if (!workflows.length || workflows.length > MAX_WORKFLOWS) {
+    throw new AuditInputError('Use an n8n batch with 1 to ' + MAX_WORKFLOWS + ' workflows.');
+  }
+  const graphs = workflows.map((workflow, offset) => {
+    const entry = offset + 1;
+    if (!isRecord(workflow) || !Array.isArray(workflow.nodes) ||
+        Array.isArray(workflow.flow) || Array.isArray(workflow.modules) || workflow.blueprint !== undefined) {
+      throw new AuditInputError('Invalid n8n workflow in batch entry ' + entry + '.');
+    }
+    try {
+      return normalizeN8n(workflow, true);
+    } catch (error) {
+      if (!(error instanceof AuditInputError)) throw error;
+      throw new AuditInputError('Invalid n8n workflow in batch entry ' + entry + '. ' + error.message);
+    }
+  });
+  const byId = workflowIndex(workflows);
+  const scanner = inspectGraphs(graphs);
+  const summary = { workflows: workflows.length, nodes: 0, risk: 0, manualReview: 0 };
+  const upgrade = { summary: { blockers: 0, manualReview: 0 }, instanceChecks: upgradeChecklist() };
+  const entries = graphs.map((graph, offset) => {
+    const result = auditGraph(graph, scanner, byId);
+    for (const key of ['nodes', 'risk', 'manualReview']) summary[key] += result.summary[key];
+    for (const key of ['blockers', 'manualReview']) upgrade.summary[key] += result.upgrade.summary[key];
+    const index = offset + 1;
+    return { index, label: 'Workflow ' + index, result };
+  });
+  return {
+    kind: 'batch', platform: 'n8n',
+    status: summary.risk ? 'RISK_FOUND' : summary.manualReview ? 'MANUAL_REVIEW' : 'NO_SIGNALS',
+    summary, workflows: entries, upgrade,
+  };
+}
+
+export function auditWorkflow(input) {
+  const root = decode(input);
+  walk(root, () => {});
+  const batch = Array.isArray(root) ? root :
+    isRecord(root) && !Array.isArray(root.nodes) && !Array.isArray(root.flow) &&
+      !Array.isArray(root.modules) && root.blueprint === undefined && Array.isArray(root.workflows)
+      ? root.workflows : null;
+  if (batch) return auditBatch(batch);
+  const graph = workflowGraph(root);
+  return auditGraph(graph, inspectGraphs([graph]));
+}
+
+function appendUpgrade(lines, upgrade, { includeChecklist = true, includeDetails = true } = {}) {
+  if (!upgrade) return;
+  lines.push('', '## n8n upgrade checks', '',
+    upgrade.summary.blockers + ' blockers against documented defaults · ' + upgrade.summary.manualReview + ' manual checks',
+    '', 'Scope: these checks use exported workflow evidence and version-specific defaults. Confirm the target instance configuration and replay before upgrading.');
+  if (includeDetails) {
+    const findings = upgrade.findings ?? [];
+    const visible = ['BLOCKER', 'MANUAL_REVIEW']
+      .flatMap((status) => findings.filter((finding) => finding.status === status)).slice(0, 10);
+    for (const { rule, version, status, node, evidence, recommendation, source } of visible) {
+      const label = node.label.replace(/([_\\])/g, '\\$1');
+      lines.push('- **' + rule + ' · v' + version + ' · ' + status + '** · ' + label + ' (' + node.ref + ') — ' +
+        evidence + ' ' + recommendation + ' [n8n documentation](' + source + ')');
+    }
+    if (findings.length > visible.length) {
+      lines.push('', (findings.length - visible.length) + ' further upgrade findings are available in the JSON report.');
+    }
+  }
+  if (!includeChecklist) return;
+  lines.push('', '### Instance checklist', '');
+  for (const { version, description, source } of upgrade.instanceChecks) {
+    lines.push('- v' + version + ' · ' + description + ' [n8n documentation](' + source + ')');
+  }
 }
 
 export function renderMarkdown(result) {
+  if (result.kind === 'batch') {
+    const lines = [
+      '# Workflow blueprint audit', '',
+      'n8n batch · ' + result.summary.workflows + ' workflows · ' + result.summary.nodes + ' nodes', '',
+      '| Workflow | Sync risks | Sync manual checks | Upgrade blockers | Upgrade manual checks |',
+      '|---|---:|---:|---:|---:|',
+      ...result.workflows.map(({ label, result: workflow }) => '| ' + label + ' | ' +
+        workflow.summary.risk + ' | ' + workflow.summary.manualReview + ' | ' +
+        workflow.upgrade.summary.blockers + ' | ' + workflow.upgrade.summary.manualReview + ' |'),
+    ];
+    appendUpgrade(lines, result.upgrade, { includeDetails: false });
+    for (const { label, result: workflow } of result.workflows) {
+      lines.push('', '## ' + label, ...renderSingle(workflow, false).slice(2));
+    }
+    return lines.join('\n') + '\n';
+  }
+  return renderSingle(result, true).join('\n') + '\n';
+}
+
+function renderSingle(result, includeChecklist) {
   const platform = result.platform === 'make' ? 'Make' : 'n8n';
   const { nodes, risk, manualReview } = result.summary;
   const lines = [
@@ -618,5 +723,6 @@ export function renderMarkdown(result) {
   } else if (!result.findings.length) {
     lines.push('No risk signals matched the supported rules. Verify the four replay checks before relying on the workflow.');
   }
-  return lines.join('\n') + '\n';
+  appendUpgrade(lines, result.upgrade, { includeChecklist });
+  return lines;
 }

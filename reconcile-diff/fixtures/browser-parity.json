@@ -1298,5 +1298,772 @@
       }
     },
     "browser_csv": "order_id,amount,currency,refund_status\r\nSYN-PP-03,45,USD,not_refunded\r\n"
+  },
+  {
+    "source": "balance_transaction_id,source_id,gross,fee,net,currency,reporting_category,created_utc\ntxn_SYN_001,ch_SYN_001,12.25,0.49,11.76,USD,charge,2025-01-15 12:00:00\ntxn_SYN_002,ch_SYN_002,7.40,0.41,6.99,USD,charge,2025-01-16 12:00:00\n",
+    "table": "balance_transaction_id,source_id,gross,fee,net,currency,reporting_category,created_utc\ntxn_SYN_001,ch_SYN_001,12.26,0.49,11.77,USD,charge,2025-01-15 12:00:00\n",
+    "mapping": {
+      "source": {
+        "id": "balance_transaction_id",
+        "amount": "gross",
+        "currency": "currency"
+      },
+      "table": {
+        "id": "balance_transaction_id",
+        "amount": "gross",
+        "currency": "currency"
+      }
+    },
+    "browser_result": {
+      "status": "PARTIAL",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "NOT_COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 3,
+            "id": "txn_SYN_002",
+            "amount": "7.4",
+            "currency": "USD",
+            "refund": null
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "txn_SYN_001",
+            "source": {
+              "row": 2,
+              "id": "txn_SYN_001",
+              "amount": "12.25",
+              "currency": "USD",
+              "refund": null
+            },
+            "table": {
+              "row": 2,
+              "id": "txn_SYN_001",
+              "amount": "12.26",
+              "currency": "USD",
+              "refund": null
+            },
+            "fields": [
+              "amount"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "USD",
+            "amount": "7.4"
+          }
+        ],
+        "duplicate": [],
+        "orphan": []
+      },
+      "headerProfiles": {
+        "source": {
+          "status": "detected",
+          "id": "stripe_balance",
+          "label": "Stripe Balance Transactions",
+          "suggestions": {
+            "id": "balance_transaction_id",
+            "amount": "gross",
+            "currency": "currency",
+            "refund": null
+          },
+          "columns": {
+            "fee": "fee",
+            "net": "net",
+            "status": "reporting_category",
+            "reference": "source_id"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Source identifies a related object. Select a balance transaction ID for matching."
+          ],
+          "used": {
+            "id": "balance_transaction_id",
+            "amount": "gross",
+            "currency": "currency",
+            "refund": null
+          }
+        },
+        "table": {
+          "status": "detected",
+          "id": "stripe_balance",
+          "label": "Stripe Balance Transactions",
+          "suggestions": {
+            "id": "balance_transaction_id",
+            "amount": "gross",
+            "currency": "currency",
+            "refund": null
+          },
+          "columns": {
+            "fee": "fee",
+            "net": "net",
+            "status": "reporting_category",
+            "reference": "source_id"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Source identifies a related object. Select a balance transaction ID for matching."
+          ],
+          "used": {
+            "id": "balance_transaction_id",
+            "amount": "gross",
+            "currency": "currency",
+            "refund": null
+          }
+        }
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\ntxn_SYN_002,7.4,USD,\r\n"
+  },
+  {
+    "source": "Name,Financial Status,Currency,Subtotal,Total,Created at,Refunded Amount,Lineitem name\n#1001,paid,USD,15.00,18.00,2025-01-15 12:00:00 +0000,Synthetic item A\n#1002,refunded,USD,14.00,17.00,2025-01-16 12:00:00 +0000,17.00,Synthetic item B\n",
+    "table": "Name,Financial Status,Currency,Subtotal,Total,Created at,Refunded Amount,Lineitem name\n#1001,paid,USD,15.00,18.00,2025-01-15 12:00:00 +0000,0.00,Synthetic item A\n#1003,paid,USD,5.00,8.00,2025-01-17 12:00:00 +0000,0.00,Synthetic item C\n",
+    "mapping": {
+      "source": {
+        "id": "Name",
+        "amount": "Total",
+        "currency": "Currency",
+        "refund": "Financial Status"
+      },
+      "table": {
+        "id": "Name",
+        "amount": "Total",
+        "currency": "Currency",
+        "refund": "Financial Status"
+      }
+    },
+    "browser_result": {
+      "status": "COMPARED",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 3,
+            "id": "#1002",
+            "amount": "17",
+            "currency": "USD",
+            "refund": "refunded"
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": [
+          {
+            "row": 3,
+            "id": "#1003",
+            "amount": "8",
+            "currency": "USD",
+            "refund": "not_refunded"
+          }
+        ]
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "USD",
+            "amount": "17"
+          }
+        ],
+        "duplicate": [],
+        "orphan": [
+          {
+            "currency": "USD",
+            "amount": "8"
+          }
+        ]
+      },
+      "headerProfiles": {
+        "source": {
+          "status": "detected",
+          "id": "shopify_orders",
+          "label": "Shopify Orders",
+          "suggestions": {
+            "id": "Name",
+            "amount": "Total",
+            "currency": "Currency",
+            "refund": "Financial Status"
+          },
+          "columns": {
+            "status": "Financial Status",
+            "subtotal": "Subtotal",
+            "refundedAmount": "Refunded Amount"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Prepare one complete row per order before comparing an export with extra line items."
+          ],
+          "used": {
+            "id": "Name",
+            "amount": "Total",
+            "currency": "Currency",
+            "refund": "Financial Status"
+          }
+        },
+        "table": {
+          "status": "detected",
+          "id": "shopify_orders",
+          "label": "Shopify Orders",
+          "suggestions": {
+            "id": "Name",
+            "amount": "Total",
+            "currency": "Currency",
+            "refund": "Financial Status"
+          },
+          "columns": {
+            "status": "Financial Status",
+            "subtotal": "Subtotal",
+            "refundedAmount": "Refunded Amount"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Prepare one complete row per order before comparing an export with extra line items."
+          ],
+          "used": {
+            "id": "Name",
+            "amount": "Total",
+            "currency": "Currency",
+            "refund": "Financial Status"
+          }
+        }
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n#1002,17,USD,refunded\r\n"
+  },
+  {
+    "source": "Date,Time,Time Zone,Type,Status,Currency,Gross,Fee,Net,Transaction ID,Reference Txn ID\n01/15/2025,12:00:00,UTC,General Payment,Completed,USD,12.30,-0.30,12.00,SYN-PAYPAL-TXN-01,\n01/16/2025,12:00:00,UTC,General Payment,Completed,USD,8.00,-0.20,7.80,SYN-PAYPAL-TXN-02,\n",
+    "table": "Date,Time,Time Zone,Type,Status,Currency,Gross,Fee,Net,Transaction ID,Reference Txn ID\n01/15/2025,12:00:00,UTC,General Payment,Completed,USD,12.30,-0.30,12.00,SYN-PAYPAL-TXN-01,\n",
+    "mapping": {
+      "source": {
+        "id": "Transaction ID",
+        "amount": "Gross",
+        "currency": "Currency"
+      },
+      "table": {
+        "id": "Transaction ID",
+        "amount": "Net",
+        "currency": "Currency"
+      }
+    },
+    "browser_result": {
+      "status": "PARTIAL",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "NOT_COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 3,
+            "id": "SYN-PAYPAL-TXN-02",
+            "amount": "8",
+            "currency": "USD",
+            "refund": null
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [
+          {
+            "id": "SYN-PAYPAL-TXN-01",
+            "source": {
+              "row": 2,
+              "id": "SYN-PAYPAL-TXN-01",
+              "amount": "12.3",
+              "currency": "USD",
+              "refund": null
+            },
+            "table": {
+              "row": 2,
+              "id": "SYN-PAYPAL-TXN-01",
+              "amount": "12",
+              "currency": "USD",
+              "refund": null
+            },
+            "fields": [
+              "amount"
+            ]
+          }
+        ],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "USD",
+            "amount": "8"
+          }
+        ],
+        "duplicate": [],
+        "orphan": []
+      },
+      "amountBasis": {
+        "source": "gross",
+        "table": "net",
+        "feeMatches": [
+          {
+            "id": "SYN-PAYPAL-TXN-01",
+            "sourceRow": 2,
+            "tableRow": 2,
+            "side": "source"
+          },
+          {
+            "id": "SYN-PAYPAL-TXN-01",
+            "sourceRow": 2,
+            "tableRow": 2,
+            "side": "table"
+          }
+        ]
+      },
+      "headerProfiles": {
+        "source": {
+          "status": "detected",
+          "id": "paypal_activity",
+          "label": "PayPal Activity Download",
+          "suggestions": {
+            "id": "Transaction ID",
+            "amount": "Gross",
+            "currency": "Currency",
+            "refund": null
+          },
+          "columns": {
+            "fee": "Fee",
+            "net": "Net",
+            "status": "Status",
+            "reference": "Reference Txn ID"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Confirm order refund state separately from Activity Status and Type."
+          ],
+          "used": {
+            "id": "Transaction ID",
+            "amount": "Gross",
+            "currency": "Currency",
+            "refund": null
+          }
+        },
+        "table": {
+          "status": "detected",
+          "id": "paypal_activity",
+          "label": "PayPal Activity Download",
+          "suggestions": {
+            "id": "Transaction ID",
+            "amount": "Gross",
+            "currency": "Currency",
+            "refund": null
+          },
+          "columns": {
+            "fee": "Fee",
+            "net": "Net",
+            "status": "Status",
+            "reference": "Reference Txn ID"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Confirm order refund state separately from Activity Status and Type."
+          ],
+          "used": {
+            "id": "Transaction ID",
+            "amount": "Net",
+            "currency": "Currency",
+            "refund": null
+          }
+        }
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\nSYN-PAYPAL-TXN-02,8,USD,\r\n"
+  },
+  {
+    "source": "order_id,order_number,order_date,status,order_total,order_currency\n00101,10001,01/15/2025 12:00:00,completed,29.90,EUR\n00102,10002,01/16/2025 12:00:00,processing,9.50,EUR\n",
+    "table": "order_id,order_number,order_date,status,order_total,order_currency\n00101,10001,01/15/2025 12:00:00,completed,29.90,EUR\n",
+    "mapping": {
+      "source": {
+        "id": "order_id",
+        "amount": "order_total",
+        "currency": "order_currency"
+      },
+      "table": {
+        "id": "order_id",
+        "amount": "order_total",
+        "currency": "order_currency"
+      }
+    },
+    "browser_result": {
+      "status": "PARTIAL",
+      "dimensions": {
+        "id": "COMPARED",
+        "amount": "COMPARED",
+        "currency": "COMPARED",
+        "refund": "NOT_COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [
+          {
+            "row": 3,
+            "id": "00102",
+            "amount": "9.5",
+            "currency": "EUR",
+            "refund": null
+          }
+        ],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [],
+      "totals": {
+        "missing": [
+          {
+            "currency": "EUR",
+            "amount": "9.5"
+          }
+        ],
+        "duplicate": [],
+        "orphan": []
+      },
+      "headerProfiles": {
+        "source": {
+          "status": "detected",
+          "id": "woocommerce_orders",
+          "label": "WooCommerce Orders",
+          "suggestions": {
+            "id": "order_id",
+            "amount": "order_total",
+            "currency": "order_currency",
+            "refund": null
+          },
+          "columns": {
+            "status": "status",
+            "reference": "order_number"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Confirm payment refund state separately from Order Status."
+          ],
+          "used": {
+            "id": "order_id",
+            "amount": "order_total",
+            "currency": "order_currency",
+            "refund": null
+          }
+        },
+        "table": {
+          "status": "detected",
+          "id": "woocommerce_orders",
+          "label": "WooCommerce Orders",
+          "suggestions": {
+            "id": "order_id",
+            "amount": "order_total",
+            "currency": "order_currency",
+            "refund": null
+          },
+          "columns": {
+            "status": "status",
+            "reference": "order_number"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Confirm payment refund state separately from Order Status."
+          ],
+          "used": {
+            "id": "order_id",
+            "amount": "order_total",
+            "currency": "order_currency",
+            "refund": null
+          }
+        }
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n00102,9.5,EUR,\r\n"
+  },
+  {
+    "source": "Date,Description,Amount,Reference\n01/15/2025,Synthetic expense,($19.99),REFERENCE-A\n01/16/2025,Synthetic income,12.50,REFERENCE-B\n",
+    "table": "Date,Description,Credit,Debit\n01/15/2025,Synthetic expense,,19.99\n01/16/2025,Synthetic income,12.50,\n",
+    "mapping": {
+      "source": {
+        "id": null,
+        "amount": "Amount"
+      },
+      "table": {
+        "id": null,
+        "amount": null
+      }
+    },
+    "browser_result": {
+      "status": "BLOCKED",
+      "dimensions": {
+        "id": "BLOCKED",
+        "amount": "NOT_COMPARED",
+        "currency": "NOT_COMPARED",
+        "refund": "NOT_COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [
+        {
+          "side": "source",
+          "row": null,
+          "field": "id",
+          "id": null,
+          "reason": "An order ID mapping is required."
+        },
+        {
+          "side": "table",
+          "row": null,
+          "field": "id",
+          "id": null,
+          "reason": "An order ID mapping is required."
+        }
+      ],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      },
+      "headerProfiles": {
+        "source": {
+          "status": "detected",
+          "id": "bank_activity",
+          "label": "QuickBooks / Xero-style bank activity",
+          "suggestions": {
+            "id": null,
+            "amount": "Amount",
+            "currency": null,
+            "refund": null
+          },
+          "columns": {},
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Confirm the basis of Amount. Convert Debit and Credit to a signed amount with your account convention."
+          ],
+          "used": {
+            "id": null,
+            "amount": "Amount",
+            "currency": null,
+            "refund": null
+          }
+        },
+        "table": {
+          "status": "detected",
+          "id": "bank_activity",
+          "label": "QuickBooks / Xero-style bank activity",
+          "suggestions": {
+            "id": null,
+            "amount": null,
+            "currency": null,
+            "refund": null
+          },
+          "columns": {
+            "debit": "Debit",
+            "credit": "Credit"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Confirm the basis of Amount. Convert Debit and Credit to a signed amount with your account convention."
+          ],
+          "used": {
+            "id": null,
+            "amount": null,
+            "currency": null,
+            "refund": null
+          }
+        }
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "Source,Amount,Fee,Net,Currency,Type,Created (UTC)\n",
+    "table": "Date,Description,Amount,Debit,Credit\n",
+    "mapping": {
+      "source": {},
+      "table": {}
+    },
+    "browser_result": {
+      "status": "BLOCKED",
+      "dimensions": {
+        "id": "BLOCKED",
+        "amount": "NOT_COMPARED",
+        "currency": "NOT_COMPARED",
+        "refund": "NOT_COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [
+        {
+          "side": "source",
+          "row": null,
+          "field": "id",
+          "id": null,
+          "reason": "An order ID mapping is required."
+        },
+        {
+          "side": "table",
+          "row": null,
+          "field": "id",
+          "id": null,
+          "reason": "An order ID mapping is required."
+        }
+      ],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      },
+      "headerProfiles": {
+        "source": {
+          "status": "detected",
+          "id": "stripe_balance",
+          "label": "Stripe Balance Transactions",
+          "suggestions": {
+            "id": null,
+            "amount": "Amount",
+            "currency": "Currency",
+            "refund": null
+          },
+          "columns": {
+            "fee": "Fee",
+            "net": "Net",
+            "status": "Type",
+            "reference": "Source"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Source identifies a related object. Select a balance transaction ID for matching."
+          ],
+          "used": {
+            "id": null,
+            "amount": null,
+            "currency": null,
+            "refund": null
+          }
+        },
+        "table": {
+          "status": "ambiguous",
+          "candidates": [
+            "bank_activity"
+          ],
+          "used": {
+            "id": null,
+            "amount": null,
+            "currency": null,
+            "refund": null
+          }
+        }
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
+  },
+  {
+    "source": "order_id,Order ID,order_date,status,order_total,order_currency\n",
+    "table": "Name,Subtotal,Currency,Financial Status,Created at\n",
+    "mapping": {
+      "source": {},
+      "table": {}
+    },
+    "browser_result": {
+      "status": "BLOCKED",
+      "dimensions": {
+        "id": "BLOCKED",
+        "amount": "NOT_COMPARED",
+        "currency": "NOT_COMPARED",
+        "refund": "NOT_COMPARED"
+      },
+      "buckets": {
+        "MISSING_IN_TABLE": [],
+        "DUPLICATE_IN_TABLE": [],
+        "VALUE_OR_REFUND_DRIFT": [],
+        "ORPHAN_IN_TABLE": []
+      },
+      "issues": [
+        {
+          "side": "source",
+          "row": null,
+          "field": "id",
+          "id": null,
+          "reason": "An order ID mapping is required."
+        },
+        {
+          "side": "table",
+          "row": null,
+          "field": "id",
+          "id": null,
+          "reason": "An order ID mapping is required."
+        }
+      ],
+      "totals": {
+        "missing": [],
+        "duplicate": [],
+        "orphan": []
+      },
+      "headerProfiles": {
+        "source": {
+          "status": "ambiguous",
+          "candidates": [
+            "woocommerce_orders"
+          ],
+          "used": {
+            "id": null,
+            "amount": null,
+            "currency": null,
+            "refund": null
+          }
+        },
+        "table": {
+          "status": "detected",
+          "id": "shopify_orders",
+          "label": "Shopify Orders",
+          "suggestions": {
+            "id": "Name",
+            "amount": null,
+            "currency": "Currency",
+            "refund": "Financial Status"
+          },
+          "columns": {
+            "status": "Financial Status",
+            "subtotal": "Subtotal"
+          },
+          "notes": [
+            "Verify that both exports use the same type of ID.",
+            "Prepare one complete row per order before comparing an export with extra line items."
+          ],
+          "used": {
+            "id": null,
+            "amount": null,
+            "currency": null,
+            "refund": null
+          }
+        }
+      }
+    },
+    "browser_csv": "order_id,amount,currency,refund_status\r\n"
   }
 ]

@@ -1,0 +1,470 @@
+{
+  "name": "Sync Stripe charges and refunds to Airtable by stable ID",
+  "nodes": [
+    {
+      "name": "Stripe ledger overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -580,
+        -260
+      ],
+      "parameters": {
+        "content": "## Sync Stripe charges and refunds to Airtable\n\n### How it works\n\nA Stripe Trigger receives supported charge and refund events. Fully captured charges write a charge row. Refund events pull the current refunds for that charge and write only succeeded refunds. Charge rows and refund rows have different stable keys, so a refund can arrive first without replacing the captured amount. The charge ID associates related rows. An event ID records which delivery supplied the evidence. Airtable upserts use the ledger key. Test sequential replay. For parallel deliveries, configure and verify serialization before production.\n\n### Setup\n\n1. Use a single Stripe account and a dedicated ledger table. In test mode, bind the same Stripe credential to the trigger and refund reader. Register the native trigger, then verify that it has a signing secret and returns 401 for missing or invalid signatures.\n2. Create an Airtable test table with the fields in **Ledger mapping**. Bind a credential and select the base and table. Remove duplicate ledger keys and match only on Ledger Key.\n3. Follow **Replay tests** before publishing. Retain failed executions long enough to replay them safely.\n\nThis template covers fully captured charges and succeeded refund snapshots, up to ten pages per charge. It subscribes to legacy refund events, so some asynchronous updates require manual replay after settlement. Reconcile disputes and refunds that later reverse separately.",
+        "width": 510,
+        "height": 760,
+        "color": 1
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000001"
+    },
+    {
+      "name": "Signed webhook inputs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -298
+      ],
+      "parameters": {
+        "content": "### Signed webhook inputs\nKeep the trigger and refund reader on one Stripe account. Verify rejection of an invalid signature before use. The trigger acknowledges receipt before Airtable runs, so use n8n Executions for downstream failures.",
+        "width": 470,
+        "height": 133,
+        "color": 7
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000002"
+    },
+    {
+      "name": "Refund history",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        686,
+        -346
+      ],
+      "parameters": {
+        "content": "### Refund history\nRead refunds for one charge, up to ten pages. Missing or truncated history and pending refunds stop writes. After Stripe settles, replay from the trigger or refund reader to fetch fresh data. Failed and canceled refunds produce no ledger rows.",
+        "width": 447,
+        "height": 165,
+        "color": 7
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000003"
+    },
+    {
+      "name": "Ledger mapping",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1158,
+        -346
+      ],
+      "parameters": {
+        "content": "### Ledger mapping\nCreate single-line text fields: Ledger Key, Stripe Charge ID, Stripe Refund ID, Kind, Currency, Observed Event ID, Stripe Mode. Use a number field with zero decimal places for Minor Units. Match on Ledger Key. Sum charge and refund rows separately by currency.",
+        "width": 416,
+        "height": 236,
+        "color": 7
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000004"
+    },
+    {
+      "name": "Replay tests",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        444,
+        204
+      ],
+      "parameters": {
+        "content": "### Replay tests\nReplay one charge event twice. Deliver a refund before the charge. Expect one row per charge or refund, with the captured amount intact. Force a write error, fix it, and replay. Compare entries against Stripe test data.",
+        "width": 568,
+        "height": 153,
+        "color": 7
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000005"
+    },
+    {
+      "name": "Receive signed Stripe events",
+      "type": "n8n-nodes-base.stripeTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "events": [
+          "charge.succeeded",
+          "charge.captured",
+          "charge.refunded",
+          "charge.refund.updated"
+        ]
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000006",
+      "webhookId": "34bab7fe-dae0-45c8-8b26-a2fa2816aa1b"
+    },
+    {
+      "name": "Prepare Stripe ledger event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        238,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw new Error('Expected one Stripe snapshot event per delivery.');\nconst event = items[0].json;\nconst chargePattern = /^ch_[A-Za-z0-9_]+$/;\nconst refundPattern = /^re_[A-Za-z0-9_]+$/;\nfunction validId(pattern, value) {\n  return typeof value === 'string' && pattern.test(value);\n}\nif (event?.object !== 'event' || !validId(/^evt_[A-Za-z0-9_]+$/, event.id)\n    || typeof event.livemode !== 'boolean') {\n  throw new Error('Invalid Stripe event envelope.');\n}\nif (event.account != null || event.context != null) {\n  throw new Error('Connect and multi-account events require account-specific reconciliation.');\n}\nconst object = event.data?.object;\nconst stripeEventId = event.id;\nconst stripeMode = event.livemode ? 'live' : 'test';\nconst currency = typeof object?.currency === 'string' && /^[a-z]{3}$/.test(object.currency)\n  ? object.currency.toUpperCase() : null;\n\nif (event.type === 'charge.refunded' || event.type === 'charge.refund.updated') {\n  const directRefund = event.type === 'charge.refund.updated';\n  const charge = directRefund ? object?.charge : object?.id;\n  const chargeId = typeof charge === 'object' && charge !== null ? charge.id : charge;\n  if ((directRefund && (object?.object !== 'refund' || !validId(refundPattern, object.id)))\n      || (!directRefund && object?.object !== 'charge') || !validId(chargePattern, chargeId) || !currency) {\n    throw new Error('Invalid Stripe refund snapshot or charge reference.');\n  }\n  return [{ json: {\n    needsRefunds: true, chargeId, currency, stripeEventId, stripeMode,\n    snapshotRefundId: directRefund ? object.id : null\n  } }];\n}\n\nif (!['charge.succeeded', 'charge.captured'].includes(event.type)) return [];\nif (object?.object !== 'charge' || !validId(chargePattern, object.id)\n    || typeof object.paid !== 'boolean' || typeof object.captured !== 'boolean' || !currency) {\n  throw new Error('Invalid Stripe charge snapshot.');\n}\nif (object.paid !== true || object.captured !== true || object.status !== 'succeeded') return [];\nif (!Number.isSafeInteger(object.amount_captured) || object.amount_captured <= 0\n    || object.amount_captured !== object.amount) {\n  throw new Error('This ledger requires a fully captured positive Stripe charge.');\n}\nreturn [{ json: {\n  needsRefunds: false,\n  ledgerKey: stripeMode + ':charge:' + object.id,\n  chargeId: object.id, refundId: '', kind: 'charge', currency,\n  minorUnits: object.amount_captured, stripeEventId, stripeMode\n} }];"
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000007",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Route refund snapshots",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        474,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fcc4e30e-0d4f-4b7a-b428-93021280951f",
+              "leftValue": "={{ $json.needsRefunds }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000008"
+    },
+    {
+      "name": "Read refunds for matched charge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        720,
+        -124
+      ],
+      "parameters": {
+        "url": "https://api.stripe.com/v1/refunds",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "stripeApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "charge",
+              "value": "={{ $json.chargeId }}"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "starting_after",
+                    "value": "={{ $response.body.data[$response.body.data.length - 1].id }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.has_more === false }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10,
+              "requestInterval": 700
+            }
+          }
+        }
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000009",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Normalize succeeded refund pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        962,
+        -124
+      ],
+      "parameters": {
+        "jsCode": "const event = $('Prepare Stripe ledger event').first().json;\nconst pages = $input.all();\nconst rows = new Map();\nconst refundsSeen = new Map();\nif (event.needsRefunds !== true || !pages.length || pages.length > 10) {\n  throw new Error('No bounded Stripe refund result is available.');\n}\nfor (const [index, item] of pages.entries()) {\n  const page = item.json;\n  const expectMore = index < pages.length - 1;\n  if (page?.object !== 'list' || page.has_more !== expectMore || !Array.isArray(page.data)\n      || page.data.length > 100 || (expectMore && page.data.length < 1)) {\n    throw new Error('Stripe refund pages are incomplete or invalid. No ledger rows were emitted.');\n  }\n  for (const refund of page.data) {\n    const chargeId = typeof refund?.charge === 'object' && refund.charge !== null\n      ? refund.charge.id : refund?.charge;\n    if (refund?.object !== 'refund' || typeof refund.id !== 'string'\n        || !/^re_[A-Za-z0-9_]+$/.test(refund.id) || chargeId !== event.chargeId\n        || typeof refund.currency !== 'string' || refund.currency.toUpperCase() !== event.currency\n        || !['succeeded', 'pending', 'requires_action', 'failed', 'canceled'].includes(refund.status)) {\n      throw new Error('Stripe returned an invalid refund or a different charge/currency.');\n    }\n    if (!Number.isSafeInteger(refund.amount) || refund.amount <= 0) {\n      throw new Error('A Stripe refund has an invalid minor-unit amount.');\n    }\n    const previous = refundsSeen.get(refund.id);\n    if (previous && (previous.amount !== refund.amount || previous.status !== refund.status)) {\n      throw new Error('Repeated Stripe refund IDs have conflicting amounts or states.');\n    }\n    refundsSeen.set(refund.id, refund);\n    if (refund.status === 'pending' || refund.status === 'requires_action') {\n      throw new Error('Stripe refund needs reconciliation after settlement. Replay with a fresh refund read.');\n    }\n    if (refund.status !== 'succeeded') continue;\n    rows.set(refund.id, {\n      ledgerKey: event.stripeMode + ':refund:' + refund.id,\n      chargeId: event.chargeId, refundId: refund.id, kind: 'refund',\n      currency: event.currency, minorUnits: refund.amount,\n      stripeEventId: event.stripeEventId, stripeMode: event.stripeMode\n    });\n  }\n}\nif (!refundsSeen.size || (event.snapshotRefundId && !refundsSeen.has(event.snapshotRefundId))) {\n  throw new Error('Stripe refund history is missing the expected refund. Replay with a fresh refund read.');\n}\nreturn Array.from(rows.values(), (json) => ({ json }));"
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000010",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Upsert ledger by Stripe key",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1230,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableTokenApi",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appReplaceWithBaseId",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblReplaceWithLedgerId",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Ledger Key": "={{ $json.ledgerKey }}",
+            "Stripe Charge ID": "={{ $json.chargeId }}",
+            "Stripe Refund ID": "={{ $json.refundId }}",
+            "Kind": "={{ $json.kind }}",
+            "Currency": "={{ $json.currency }}",
+            "Minor Units": "={{ $json.minorUnits }}",
+            "Observed Event ID": "={{ $json.stripeEventId }}",
+            "Stripe Mode": "={{ $json.stripeMode }}"
+          },
+          "matchingColumns": [
+            "Ledger Key"
+          ],
+          "schema": [
+            {
+              "id": "Ledger Key",
+              "displayName": "Ledger Key",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Stripe Charge ID",
+              "displayName": "Stripe Charge ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "Stripe Refund ID",
+              "displayName": "Stripe Refund ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "Kind",
+              "displayName": "Kind",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "Minor Units",
+              "displayName": "Minor Units",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "Observed Event ID",
+              "displayName": "Observed Event ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "Stripe Mode",
+              "displayName": "Stripe Mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": false,
+          "updateAllMatches": false
+        }
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000011",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Surface replayable failure",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1230,
+        263
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "The Stripe ledger sync could not finish. Review the failed node in Executions, correct the issue, and replay."
+      },
+      "id": "c1d587b8-532a-4135-94cb-000000000012"
+    }
+  ],
+  "connections": {
+    "Receive signed Stripe events": {
+      "main": [
+        [
+          {
+            "node": "Prepare Stripe ledger event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Stripe ledger event": {
+      "main": [
+        [
+          {
+            "node": "Route refund snapshots",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Surface replayable failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route refund snapshots": {
+      "main": [
+        [
+          {
+            "node": "Read refunds for matched charge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert ledger by Stripe key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read refunds for matched charge": {
+      "main": [
+        [
+          {
+            "node": "Normalize succeeded refund pages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Surface replayable failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize succeeded refund pages": {
+      "main": [
+        [
+          {
+            "node": "Upsert ledger by Stripe key",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Surface replayable failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert ledger by Stripe key": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Surface replayable failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  }
+}
