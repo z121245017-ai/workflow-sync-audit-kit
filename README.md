@@ -16,6 +16,23 @@ node bin/cli.mjs audit blueprint-auditor/fixtures/n8n-legacy-upgrade-bundle.json
 node bin/cli.mjs check --demo --lang en
 ```
 
+The synthetic n8n bundle produces this excerpt.
+
+```text
+# Workflow blueprint audit
+
+n8n batch · 2 workflows · 7 nodes
+
+| Workflow | Sync risks | Sync manual checks | Upgrade blockers | Upgrade manual checks |
+|---|---:|---:|---:|---:|
+| Workflow 1 | 0 | 2 | 3 | 2 |
+| Workflow 2 | 0 | 0 | 1 | 0 |
+
+## n8n upgrade checks
+
+4 blockers against documented defaults · 2 manual checks
+```
+
 Run `node bin/cli.mjs <command> --help` for options. To use the `workflow-sync-audit` command directly, run `npm link` from the checkout.
 
 | Command | What it gives you |
