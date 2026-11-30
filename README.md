@@ -47,7 +47,7 @@ Use this step after checking out the kit in the same repository. The runner need
     path: 'blueprint-auditor/fixtures/n8n-hardened.json'
 ```
 
-**After publication and creation of the `v1` tag**, the cross-repository example will be:
+Cross-repository usage with the published `v1` tag:
 
 ```yaml
 - uses: z121245017-ai/workflow-sync-audit-kit@v1
@@ -55,7 +55,7 @@ Use this step after checking out the kit in the same repository. The runner need
     path: 'workflows/**/*.json'
 ```
 
-Hosted CI for this repository has not run. The composite command is exercised locally with Bash and GitHub-style summary and output files. For a production consumer, pin a reviewed commit SHA. [GitHub secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use)
+Hosted GitHub Actions CI (`Local tool tests`, Node 20/24 + Python 3.11) runs on pushes and pull requests. The composite Action step is also exercised locally with Bash and GitHub-style summary and output files. For a production consumer, pin a reviewed commit SHA. [GitHub secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use)
 
 | Input | Values and behavior |
 | --- | --- |
